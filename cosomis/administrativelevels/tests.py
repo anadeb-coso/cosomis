@@ -67,3 +67,21 @@ class HomonymCantonsTestCase(TestCase):
         self.assertEqual(match_by_name("OTI 2", [oti_1], fuzzy=True)[0], [])
         self.assertEqual(match_by_name("YOUAK II", [youak_i], fuzzy=True)[0], [])
         self.assertEqual(match_by_name("TANDJOARE 1", [self.tandjouare_1], fuzzy=True)[0], [self.tandjouare_1])
+
+
+class UppercaseNamesTestCase(TestCase):
+    """Les noms des niveaux administratifs et des CVD sont enregistrés en majuscules (accents conservés)."""
+
+    def test_names_are_saved_in_uppercase(self):
+        from administrativelevels.models import CVD, GeographicalUnit
+        canton = A.objects.create(name='Kéran', type=A.CANTON)
+        self.assertEqual(canton.name, 'KÉRAN')
+        canton.name = 'Kéran 2'
+        canton.save_and_return_object()
+        canton.refresh_from_db()
+        self.assertEqual(canton.name, 'KÉRAN 2')
+
+        unit = GeographicalUnit.objects.create(canton=canton, attributed_number_in_canton=1, unique_code='ZZ-UPPER')
+        cvd = CVD.objects.create(name='Pogoyogou 1/Pogoyogou 2', geographical_unit=unit, unique_code='ZZ-UPPER')
+        cvd.refresh_from_db()
+        self.assertEqual(cvd.name, 'POGOYOGOU 1/POGOYOGOU 2')

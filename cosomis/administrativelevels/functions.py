@@ -1,4 +1,5 @@
 from administrativelevels.models import AdministrativeLevel, CVD
+from administrativelevels.functions_supervisors import SUPERVISOR_COLUMNS, supervisor_cells, village_supervisors
 from subprojects.models import VillagePriority, Component, Subproject
 from django.utils.translation import gettext_lazy as _
 from django.db.models import Q
@@ -64,6 +65,7 @@ def get_administratives_levels_under_file_excel_or_csv(file_type, administrative
         "CVD" : {}, "ID CVD" : {}, "Village/localité" : {}, "Id Village/localité" : {},
         "Village frontalier (1=oui, 0= non)" : {}, "Localité (Rural=1, urbain=0)" : {}, "Latitude" : {}, "Longitude" : {}
     }
+    datas.update({column: {} for column in SUPERVISOR_COLUMNS})  # SZ actuellement dans le village (functions_supervisors)
 
     # administratives_levels = []
     # value_of_type = params.get("value_of_type").upper() if params.get("value_of_type") else ""
@@ -95,6 +97,7 @@ def get_administratives_levels_under_file_excel_or_csv(file_type, administrative
         'parent__parent__parent__parent__name', 'parent__parent__parent__name', 
         'parent__parent__name', 'parent__name', 'name'
         )
+    supervisors = village_supervisors(administratives_levels.values_list('id', flat=True))
     count = 0
     for elt in administratives_levels:
         
@@ -136,6 +139,8 @@ def get_administratives_levels_under_file_excel_or_csv(file_type, administrative
         datas["Localité (Rural=1, urbain=0)"][count] = int(elt.rural)
         datas["Latitude"][count] = elt.latitude
         datas["Longitude"][count] = elt.longitude
+        for column, value in supervisor_cells(supervisors.get(elt.pk)).items():
+            datas[column][count] = value
         
         count += 1
 

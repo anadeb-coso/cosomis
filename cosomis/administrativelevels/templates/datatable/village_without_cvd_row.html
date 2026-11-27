@@ -1,0 +1,23 @@
+{% load i18n custom_tags %}
+{% for level in hierarchy %}
+{% datatable_cell %}{% if forloop.last %}<span class="dt-title">{{ level.name }}</span>{% else %}{{ level.name }}{% endif %}{% enddatatable_cell %}
+{% endfor %}
+{% datatable_cell %}{% if object.geographical_unit %}<span class="dt-code">{{ object.geographical_unit.unique_code }}</span>{% else %}<span class="text-muted">—</span>{% endif %}{% enddatatable_cell %}
+{% datatable_cell %}{% for name in projects %}<span class="badge badge-light mr-1">{{ name }}</span>{% empty %}<span class="text-muted">{% translate 'No project' %}</span>{% endfor %}{% enddatatable_cell %}
+{% datatable_cell %}
+    <div class="dt-actions">
+        <a href="{% url 'administrativelevels:detail' object.pk %}?type=Village" class="btn btn-primary btn-xs" title="{% translate 'View details' %}">
+            <i class="fa fa-eye"></i>
+        </a>
+        {% if can_edit %}
+        <a href="{% url 'administrativelevels:update' object.pk %}?type=Village" class="btn btn-primary btn-xs" title="{% translate 'Edit' %}">
+            <i class="fa fa-edit"></i>
+        </a>
+        {% endif %}
+        {% if user.is_superuser %}
+        <a href="{% url 'administrativelevels:delete' object.pk %}" class="btn btn-danger btn-xs" title="{% translate 'Delete' %}">
+            <i class="fa fa-trash"></i>
+        </a>
+        {% endif %}
+    </div>
+{% enddatatable_cell %}

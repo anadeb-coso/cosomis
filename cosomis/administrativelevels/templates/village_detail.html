@@ -10,6 +10,9 @@
     {% if user.is_superuser or user|has_group:"Admin" %}
     <a class="lp-btn" href="{% url 'administrativelevels:update' object.pk %}"><i class="fas fa-pen"></i>{% translate "Edit" %}</a>
     {% endif %}
+    {% if user.is_superuser %}
+    <a class="lp-btn" href="{% url 'administrativelevels:delete' object.pk %}"><i class="fas fa-trash text-danger"></i>{% translate "Delete" %}</a>
+    {% endif %}
 {% endblock %}
 
 {% block hero_meta %}

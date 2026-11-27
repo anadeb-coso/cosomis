@@ -10,7 +10,7 @@
 <div class="dt-list-page">
     <form method="get" class="dt-filter-form">
         <input type="hidden" name="type" value="{{ type }}">
-        {% include 'components/datatable/search_filter_card.html' with show_all_projects=True %}
+        {% include 'components/datatable/search_filter_card.html' with show_all_projects=True show_waves=True %}
         {% include 'components/datatable/admin_level_filter_card.html' %}
     </form>
 

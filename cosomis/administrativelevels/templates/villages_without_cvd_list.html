@@ -1,0 +1,125 @@
+{% extends 'layouts/base.html' %}
+{% load static i18n custom_tags wave_filters %}
+
+{% block extracss %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/datatable_list.css' %}?v=1"/>
+{% endblock %}
+
+{% block content %}
+<div class="dt-list-page">
+    <form method="get" class="dt-filter-form">
+        <div class="card dt-filter-card">
+            <div class="card-header" id="headingFilters">
+                <h5 class="mb-0">
+                    <button aria-controls="collapseFilters" aria-expanded="true" class="btn btn-link"
+                            data-target="#collapseFilters" data-toggle="collapse" type="button">
+                        {% translate 'Choose filters' %}
+                    </button>
+                </h5>
+            </div>
+            <div aria-labelledby="headingFilters" class="collapse show" id="collapseFilters">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-lg-9">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="id_project">{% translate 'Project' %}</label>
+                                        <select class="form-control" name="project" id="id_project">
+                                            <option value="{{ all_projects_value }}" {% if selected_project == all_projects_value %}selected{% endif %}>{% translate 'All projects' %}</option>
+                                            {% for project in projects_choices %}
+                                            <option value="{{ project.id }}" {% if selected_project == project.id|stringformat:'s' %}selected{% endif %}>{{ project.name }}{% if project.id == PROJECT_ID %} ({% translate 'current project' %}){% endif %}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="id_search_in_db">{% translate 'Search in database' %}</label>
+                                        <div class="input-group">
+                                            <div class="input-group-prepend">
+                                                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                                            </div>
+                                            <input class="form-control" name="search" id="id_search_in_db"
+                                                   value="{% if search and search != 'All' %}{{ search }}{% endif %}"
+                                                   placeholder="{% translate 'Search in database' %}...">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="id_wave">{% translate 'Waves' %}</label>
+                                        {% wave_filter_select %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-3">
+                            {% include 'components/datatable/filter_actions.html' %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% include 'components/datatable/admin_level_filter_card.html' %}
+    </form>
+
+    {% include 'components/datatable/column_switches.html' %}
+
+    <div class="card">
+        <div class="card-header results-header">
+            <div class="results-top">
+                <div class="results-actions">
+                    <a class="btn btn-primary" href="{% url 'administrativelevels:cvds_list' %}"><i class="fas fa-list"></i> {% translate 'CVD' %}</a>
+                    <a class="btn btn-primary" href="{% url 'administrativelevels:geographical_units_list' %}"><i class="fas fa-list"></i> {% translate 'GU' %}</a>
+                </div>
+                <div class="results-actions">
+                    {% if user.is_superuser or user|has_group:"Admin" %}
+                    <a class="btn btn-primary" href="{% url 'administrativelevels:cvd_create' %}"><i class="fa fa-plus"></i> {% translate 'Create CVD' %}</a>
+                    <a class="btn btn-primary" href="{% url 'administrativelevels:geographical_unit_cvd_import' %}"><i class="fas fa-file-import"></i> {% translate 'Import GU and CVD' %}</a>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% include 'components/datatable/filter_badges.html' %}
+
+            <div class="results-stats">
+                <div class="results-stat-card">
+                    <div class="results-stat-icon" aria-hidden="true"><i class="fa fa-map-marker-alt"></i></div>
+                    <div class="results-stat-body">
+                        <div class="results-stat-label">{% translate 'Villages without CVD' %}</div>
+                        <div class="results-stat-num dt-results-count"><span class="skeleton skeleton-text"></span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            {% include 'components/datatable/table.html' %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascript %}
+    {{ block.super }}
+
+    <script src="{% static 'js/csrfSafeMethodAjax.js' %}?v=2"></script>
+    <script src="{% static 'js/formAjaxSubmit.js' %}"></script>
+    <script src="{% static 'js/cascade_requests.js' %}"></script>
+    <script src="{% static 'js/utils.js' %}"></script>
+    {% include 'components/datatable/export_buttons_js.html' %}
+    {% include 'components/datatable/init_js.html' %}
+    {% include 'components/datatable/admin_level_filter_js.html' %}
+{% endblock %}
+
+
+{% block select2 %}
+    {% include 'components/datatable/admin_level_select2.html' %}
+    <script type="text/javascript">
+        $("#id_project").select2({width: '100%'});
+        $('b[role="presentation"]').hide();
+        $('.select2-selection__arrow').append(
+            '<i class="fas fa-chevron-circle-down text-primary" style="margin-top:12px;"></i>');
+    </script>
+{% endblock select2 %}

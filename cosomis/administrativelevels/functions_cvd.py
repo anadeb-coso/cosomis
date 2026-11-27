@@ -5,7 +5,8 @@ from sys import platform
 from datetime import datetime
 import pandas as pd
 
-from administrativelevels.models import CVD
+from administrativelevels.models import CVD, AdministrativeLevel
+from administrativelevels.functions_supervisors import SUPERVISOR_COLUMNS, cvd_supervisor_cells, village_supervisors
 from financial.models.bank import Bank
 from financial.models.allocation import AdministrativeLevelAllocation
 from financial.models.financial import BankTransfer
@@ -195,36 +196,46 @@ def get_cvd_under_file_excel_or_csv(file_type, administrative_levels_ids) -> str
         "Nom du trésorier du CVD": {}, "Tél du trésorier du CVD": {}, 
         "Nom du secrétaire du CVD": {}, "Tél du secrétaire du CVD": {}
     }
+    datas.update({column: {} for column in SUPERVISOR_COLUMNS})  # SZ actuels des villages du CVD (functions_supervisors)
 
+    # CVD dont un village (ou le village siège) est dans le périmètre : un CVD sans village siège était oublié.
     cvds = CVD.objects.filter(
-        headquarters_village__id__in=administrative_levels_ids
-    ).order_by(
+        Q(headquarters_village__id__in=administrative_levels_ids)
+        | Q(administrativelevel__id__in=administrative_levels_ids)
+    ).distinct().order_by(
         'headquarters_village__parent__parent__parent__parent__name', 
         'headquarters_village__parent__parent__parent__name', 
         'headquarters_village__parent__parent__name', 
         'headquarters_village__parent__name', 'name'
         )
+    villages_by_cvd = {}
+    for village in AdministrativeLevel.objects.filter(cvd__in=cvds).order_by('name'):
+        villages_by_cvd.setdefault(village.cvd_id, []).append(village)
+    supervisors = village_supervisors({v.pk for villages in villages_by_cvd.values() for v in villages})
 
     count = 0
     for elt in cvds:
-        
+        # Canton du CVD : celui du village siège, à défaut celui de son UG.
+        canton = elt.headquarters_village.parent if elt.headquarters_village else (
+            elt.geographical_unit.canton if elt.geographical_unit_id else None)
+
         try:
-            datas["REGION"][count] = elt.headquarters_village.parent.parent.parent.parent.name
+            datas["REGION"][count] = canton.parent.parent.parent.name
         except Exception as exc:
             datas["REGION"][count] = None
         
         try:
-            datas["PREFECTURE"][count] = elt.headquarters_village.parent.parent.parent.name
+            datas["PREFECTURE"][count] = canton.parent.parent.name
         except Exception as exc:
             datas["PREFECTURE"][count] = None
         
         try:
-            datas["COMMUNE"][count] = elt.headquarters_village.parent.parent.name
+            datas["COMMUNE"][count] = canton.parent.name
         except Exception as exc:
             datas["COMMUNE"][count] = None
         
         try:
-            datas["CANTON"][count] = elt.headquarters_village.parent.name
+            datas["CANTON"][count] = canton.name
         except Exception as exc:
             datas["CANTON"][count] = None
         
@@ -248,7 +259,10 @@ def get_cvd_under_file_excel_or_csv(file_type, administrative_levels_ids) -> str
         datas["Tél du trésorier du CVD"][count] = elt.treasurer_phone_of_the_cvd
         datas["Nom du secrétaire du CVD"][count] = elt.secretary_name_of_the_cvd
         datas["Tél du secrétaire du CVD"][count] = elt.secretary_phone_of_the_cvd
-        
+        cvd_villages = sorted(villages_by_cvd.get(elt.pk, []), key=lambda v: v.pk != elt.headquarters_village_id)
+        for column, value in cvd_supervisor_cells(cvd_villages, supervisors).items():
+            datas[column][count] = value
+
         count += 1
 
     if not os.path.exists("media/"+file_type+"/cvds"):

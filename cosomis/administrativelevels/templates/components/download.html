@@ -37,13 +37,14 @@
                     </div>
                     <div class="form-group" id="value_of_type_content">
                         <label for="value_of_type">{% translate 'Name' %} "<span id="type_name"></span>"</label>
+                        <small class="form-text text-muted">{% translate 'Leave empty to export all of them.' %}</small>
                         {% comment %} <input type="text" class="form-control" id="value_of_type" name="value_of_type" value=""> {% endcomment %}
                         <select class="form-control" id="value_of_type" name="value_of_type" style="width: 100%;" multiple>
                         </select>
                     </div>
 
-                    <div class="form-group" id="type_content">
-                        <label for="type">{% translate 'File Type' %} : &nbsp; &nbsp; </label>
+                    <div class="form-group" id="file_type_content">
+                        <label>{% translate 'File Type' %} : &nbsp; &nbsp; </label>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="radio" name="file_type" id="file_type_excel" value="excel" checked>
                             <label class="form-check-label" for="file_type_excel">Excel</label>
@@ -53,6 +54,14 @@
                             <label class="form-check-label" for="file_type_csv">CSV</label>
                         </div>
                     </div>
+
+                    {% if show_facilitators_option %}
+                    <div class="form-group form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="with_facilitators" id="with_facilitators">
+                        <label class="form-check-label" for="with_facilitators">{% translate 'Also export the FC and FT of the villages' %}</label>
+                        <small class="form-text text-muted">{% translate 'FC assigned on the current project, last stabilized FC and last stabilized FT of each village.' %}</small>
+                    </div>
+                    {% endif %}
                     
 
                 </div>
@@ -72,58 +81,51 @@
 <!-- End Modal -->
 
 <script type="text/javascript">
-    
-    (function () {
-        
-        let type = document.getElementById("type");
-        let value_of_type_elt = document.getElementById("value_of_type");
-        let value_of_type_content = document.getElementById("value_of_type_content");
-        var value_of_type = "";
+    // Export par type : la liste des niveaux du type choisi est chargée à chaque changement de type ; aucun niveau
+    // choisi = tous les niveaux de ce type (du projet courant). jQuery est chargé en bas de page : on attend
+    // DOMContentLoaded.
+    document.addEventListener("DOMContentLoaded", function () {
+        var $type = $("#download-csv-file #type");
+        var $values = $("#download-csv-file #value_of_type");
+        var $content = $("#download-csv-file #value_of_type_content");
+        var useSelect2 = !!$.fn.select2;
 
-        value_of_type_content.style.display = "none";
+        if (useSelect2) {
+            $values.select2({
+                width: '100%', dropdownParent: $("#download-csv-file"),
+                placeholder: "{% translate 'All' %}", allowClear: true
+            });
+        }
+        $content.hide();
 
-        value_of_type_elt.onkeypress = function(event){
-            value_of_type = this.value;
-        };
-        
-        type.change = function(event){
-            value_of_type_elt.innerHTML = "";
-            if(this.value == "All"){
-                value_of_type_content.style.display = "none";
-                value_of_type_elt.value = ""
-            }else{
-                value_of_type_content.style.display = "block";
-                value_of_type_elt.value = value_of_type;
-                document.getElementById("type_name").innerText = this.value;
-                
-                $.ajax({
-                    type: 'GET',
-                    url: "{% url 'administrativelevels:get_administrative_level_by_type' %}",
-                    data: {
-                        type: this.value
-                    },
-                    success: function (data) {
-                        for(let i=0; i < data.length; i++){
-                            value_of_type_elt.innerHTML += `
-                            <option value="`+ data[i].id +`">`+ data[i].name + (data[i].parent_name ? ` (` + data[i].parent_name + `)` : ``) +`</option>
-                            `;
-                        }
-                        
-                    },
-                    error: function (data) {
-                        alert(error_server_message + "Error " + data.status);
-                    }
-                }).done(function () {
-                    
-                    }
-                );
-
+        $type.on("change", function () {
+            var type = this.value;
+            $values.empty().trigger("change");
+            if (!type || type === "All") {
+                $content.hide();
+                return;
             }
-        };
+            $("#download-csv-file #type_name").text($type.find("option:selected").text());
+            $content.show();
+            $.ajax({
+                type: 'GET',
+                url: "{% url 'administrativelevels:get_administrative_level_by_type' %}",
+                data: {type: type},
+                success: function (data) {
+                    if ($type.val() !== type) { return; }  // réponse d'un type déjà abandonné
+                    data.forEach(function (level) {
+                        var label = level.name + (level.parent_name ? " (" + level.parent_name + ")" : "");
+                        $values.append(new Option(label, level.id, false, false));
+                    });
+                    $values.trigger("change");
+                },
+                error: function (data) {
+                    alert((typeof error_server_message !== "undefined" ? error_server_message : "") + "Error " + data.status);
+                }
+            });
+        });
+    });
 
-    })();
-
-    
     setInterval(function() {
         if(document.getElementById('submit_btn_download').disabled == true){
             document.getElementById('submit_btn_download').disabled = false;

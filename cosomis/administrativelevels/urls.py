@@ -1,7 +1,7 @@
 from django.urls import path
 from django.conf.urls import include
 
-from administrativelevels import views, views_gallery, views_import_admin_levels, views_import_ug_cvd, views_json
+from administrativelevels import views, views_delete, views_gallery, views_villages_without_cvd, views_import_admin_levels, views_import_ug_cvd, views_json
 
 app_name = 'administrativelevels'
 
@@ -12,10 +12,15 @@ urlpatterns = [
     path('area-status/', views.AdministrativeLevelAreaStatusView.as_view(), name='area_status'), # Bulk area status assignment path
     path('village-detail/<int:pk>/', views.VillageDetailView.as_view(), name='village_detail'), #The path of the detail of village
     path('detail/<int:pk>/', views.AdministrativeLevelDetailView.as_view(), name='detail'), #The path of the detail
+    path('delete/<int:pk>/', views_delete.AdministrativeLevelDeleteView.as_view(), name='delete'), # Delete an administrative level and its cascade (superusers only)
+    path('geographical-unit/delete/<int:pk>/', views_delete.GeographicalUnitDeleteView.as_view(), name='geographical_unit_delete'), # Delete a geographical unit and its cascade (superusers only)
+    path('cvd/delete/<int:pk>/', views_delete.CVDDeleteView.as_view(), name='cvd_delete'), # Delete a CVD and its cascade (superusers only)
+    path('villages-without-cvd/', views_villages_without_cvd.VillagesWithoutCvdListView.as_view(), name='villages_without_cvd'), # Villages without CVD, filterable by project / all projects
     path('import/', views_import_admin_levels.AdministrativeLevelImportView.as_view(), name='administrative_levels_import'), # Import administrative levels from a file (preview, then confirmation and link to the project)
     path('upload/', views.UploadCSVView.as_view(), name='upload'), #The path to download CSV/Excel file from db
     path('download/', views.DownloadCSVView.as_view(), name='download'), #The path to upload CSV file and save in db
     path('download-cvd/', views.DownloadCVDCSVView.as_view(), name='download_cvd'), #The path to upload CVD on CSV file and save in db
+    path('download-geographical-units/', views.DownloadGeographicalUnitsView.as_view(), name='download_geographical_units'), # Export geographical units with their CVD and villages (Excel/CSV)
     path('village/<int:administrative_level_id>/obstacles', views.ObstaclesListView.as_view(), name='priorities_obstacles'),
     path('village/obstacles/<int:obstacle_id>/delete', views.obstacle_delete, name='obstacle_delete'), #The path to delete obstacle
     path('village/<int:administrative_level_id>/goals', views.GoalsListView.as_view(), name='priorities_goals'),

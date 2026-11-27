@@ -15,6 +15,11 @@
             <i class="fa fa-edit"></i>
         </a>
         {% endif %}
+        {% if user.is_superuser %}
+        <a href="{% url 'administrativelevels:cvd_delete' cvd.pk %}" class="btn btn-danger btn-xs" title="{% translate 'Delete' %}">
+            <i class="fa fa-trash"></i>
+        </a>
+        {% endif %}
     </div>
 {% enddatatable_cell %}
 {% endwith %}

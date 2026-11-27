@@ -9,6 +9,9 @@
     <a class="lp-btn" href="{% url 'administrativelevels:geographical_unit_update' object.pk %}"><i class="fas fa-pen"></i>{% translate "Edit" %}</a>
     {% endif %}
     <a class="lp-btn" href="{% url 'administrativelevels:geographical_units_list' %}"><i class="fas fa-list"></i>{% translate "Geographical units" %}</a>
+    {% if user.is_superuser %}
+    <a class="lp-btn" href="{% url 'administrativelevels:geographical_unit_delete' object.pk %}"><i class="fas fa-trash text-danger"></i>{% translate "Delete" %}</a>
+    {% endif %}
 {% endblock %}
 
 {% block hero_meta %}

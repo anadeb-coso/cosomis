@@ -1,7 +1,7 @@
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.contrib import messages
-from django.views.generic import DetailView, TemplateView, ListView, CreateView, UpdateView
+from django.views.generic import DetailView, TemplateView, ListView, CreateView, UpdateView, View
 from django.contrib.auth.mixins import LoginRequiredMixin
 from cosomis.constants import OBSTACLES_FOCUS_GROUP, GOALS_FOCUS_GROUP
 from cosomis.mixins import PageMixin
@@ -12,6 +12,8 @@ from django.utils.translation import gettext_lazy as _
 from django.db.models import Q, Count, Sum
 
 from administrativelevels.models import AdministrativeLevel, GeographicalUnit, CVD
+from process_manager.wave_filters import (filter_administrative_levels, filter_cvds, filter_geographical_units,
+                                          wave_badge, wave_scope)
 from administrativelevels.libraries import convert_file_to_dict, download_file
 from administrativelevels import functions as administrativelevels_functions
 from subprojects.models import VillageObstacle, VillageGoal, VillagePriority, Component
@@ -21,6 +23,7 @@ from usermanager.permissions import (
     AdminPermissionRequiredMixin, AccountantPermissionRequiredMixin
     )
 from administrativelevels import functions_cvd as cvd_functions
+from administrativelevels.functions_export_ug import get_geographical_units_under_file_excel_or_csv
 from administrativelevels.functions import (
     get_administrative_level_ids_descendants,
 )
@@ -311,6 +314,32 @@ class UploadCSVView(PageMixin, LoginRequiredMixin, AdminPermissionRequiredMixin,
 
 
 
+def get_export_administrative_level_ids(request):
+    """Ids des niveaux administratifs à exporter (modal « Exporter le fichier ») : les niveaux choisis (`value_of_type`)
+    ET tous leurs descendants, du projet courant. Aucun niveau choisi : tous les niveaux du type choisi (`type`) et
+    leurs descendants, ou tout le projet si le type est « Tous »."""
+    project_id = request.session.get('project_id')
+    selected_ids = [int(v) for v in request.POST.getlist('value_of_type') if str(v).isdigit()]
+    level_type = (request.POST.get('type') or 'All').strip().title()
+    if level_type not in ('Region', 'Prefecture', 'Commune', 'Canton', 'Village'):
+        level_type = 'All'
+    if not selected_ids and level_type != 'All':
+        levels = AdministrativeLevel.objects.filter(type=level_type)
+        if project_id:
+            levels = levels.filter(administrative_levels_projects__in=[project_id])
+        selected_ids = list(levels.values_list('id', flat=True))
+        if not selected_ids:
+            return []
+    if not selected_ids:
+        return list(set(get_administrative_level_ids_descendants(0, None, [], project_id)))
+    ids = set(selected_ids)
+    # Une seule passe (une requête par profondeur) pour tous les niveaux choisis.
+    children_map = administrativelevels_functions.get_administrative_level_children_map(selected_ids, project_id)
+    for selected_id in selected_ids:
+        ids.update(get_administrative_level_ids_descendants(selected_id, None, [], project_id, children_map=children_map))
+    return list(ids)
+
+
 class DownloadCSVView(PageMixin, LoginRequiredMixin, TemplateView):
     """Class to download administrativelevels under excel file"""
 
@@ -327,24 +356,7 @@ class DownloadCSVView(PageMixin, LoginRequiredMixin, TemplateView):
 
     def post(self, request, *args, **kwargs):
         file_path = ""
-        administrative_level_ids_get = self.request.POST.getlist('value_of_type', None)
-        administrative_level_type = self.request.POST.get('type', 'All').title()
-        
-        administrative_level_type = "All" if administrative_level_type in ("", "null", "undefined") else administrative_level_type
-        
-        ald_filter_ids = []
-        administrative_levels_ids = []
-        if not administrative_level_ids_get:
-            administrative_level_ids_get.append("")
-        for ald_id in administrative_level_ids_get:
-            ald_id = 0 if ald_id in ("", "null", "undefined", "All") else ald_id
-            administrative_levels_ids += get_administrative_level_ids_descendants(
-                ald_id, None, [], self.request.session.get('project_id')
-            )
-            if ald_id:
-                ald_filter_ids.append(int(ald_id))
-                
-        administrative_levels_ids = list(set(administrative_levels_ids))
+        administrative_levels_ids = get_export_administrative_level_ids(request)
 
         try:
             file_path = administrativelevels_functions.get_administratives_levels_under_file_excel_or_csv(
@@ -380,6 +392,8 @@ def get_list_filters_context(request, form_adl, levels=None):
             'label': _('Show for all projects'),
             'value': ', '.join(str(name) for name in request.session.get('tree_structure_projects_names') or []),
         })
+    if wave_badge(request):
+        badges.append(wave_badge(request))
     return {
         'adm_filter_fields': get_admin_level_filter_fields(form_adl, levels),
         'filter_badges': badges,
@@ -585,7 +599,8 @@ class AdministrativeLevelsListView(PageMixin, LoginRequiredMixin, Administrative
             search = search.upper()
             administrative_levels = administrative_levels.filter(name__icontains=search).distinct()
 
-        administrative_levels = administrative_levels.distinct()
+        administrative_levels = filter_administrative_levels(
+            administrative_levels, wave_scope(self.request, project_ids=all_projects)).distinct()
         if self.get_hierarchy_related():
             administrative_levels = administrative_levels.select_related(self.get_hierarchy_related())
         return administrative_levels
@@ -1235,7 +1250,9 @@ class GeographicalUnitListView(PageMixin, LoginRequiredMixin, ServerSideDatatabl
             geographical_units = geographical_units.filter(
                 Q(administrativelevel__name__icontains=search) | Q(administrativelevel__parent__name__icontains=search)
             )
-                    
+        geographical_units = filter_geographical_units(
+            geographical_units, wave_scope(self.request, project_ids=all_projects))
+
         return geographical_units.distinct().select_related(
             'canton__parent__parent__parent'
         ).prefetch_related('administrativelevel_set')
@@ -1576,7 +1593,8 @@ class CVDListView(PageMixin, LoginRequiredMixin, ServerSideDatatableMixin, ListV
             cvds = cvds.filter(
                 Q(name__icontains=search) | Q(headquarters_village__parent__name__icontains=search)
             )
-        
+        cvds = filter_cvds(cvds, wave_scope(self.request, project_ids=all_projects))
+
         return cvds.distinct().select_related(
             'headquarters_village__parent__parent__parent__parent'
         ).prefetch_related('administrativelevel_set__parent__parent__parent__parent')
@@ -1790,6 +1808,27 @@ class CVDDetailView(PageMixin, LoginRequiredMixin, DetailView):
         return context
 
 
+class DownloadGeographicalUnitsView(LoginRequiredMixin, View):
+    """Export des UG (avec leurs CVD et villages) sur le périmètre choisi dans le modal « Exporter le fichier »."""
+
+    def post(self, request, *args, **kwargs):
+        file_path = ""
+        try:
+            file_path = get_geographical_units_under_file_excel_or_csv(
+                request.POST.get("file_type"), get_export_administrative_level_ids(request),
+                with_facilitators=request.POST.get("with_facilitators") in ("on", "1", "true"),
+                project_id=request.session.get("project_id"),
+            )
+        except Exception:
+            messages.info(request, _("An error has occurred..."))
+        if not file_path:
+            return redirect('administrativelevels:geographical_units_list')
+        return download_file.download(
+            request, file_path,
+            "text/csv" if file_path.endswith(".csv") else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+
+
 class DownloadCVDCSVView(PageMixin, LoginRequiredMixin, TemplateView):
     """Class to download CVD under excel file"""
 
@@ -1806,24 +1845,7 @@ class DownloadCVDCSVView(PageMixin, LoginRequiredMixin, TemplateView):
 
     def post(self, request, *args, **kwargs):
         file_path = ""
-        administrative_level_ids_get = self.request.POST.getlist('value_of_type', None)
-        administrative_level_type = self.request.POST.get('type', 'All').title()
-        
-        administrative_level_type = "All" if administrative_level_type in ("", "null", "undefined") else administrative_level_type
-        
-        ald_filter_ids = []
-        administrative_levels_ids = []
-        if not administrative_level_ids_get:
-            administrative_level_ids_get.append("")
-        for ald_id in administrative_level_ids_get:
-            ald_id = 0 if ald_id in ("", "null", "undefined", "All") else ald_id
-            administrative_levels_ids += get_administrative_level_ids_descendants(
-                ald_id, None, [], self.request.session.get('project_id')
-            )
-            if ald_id:
-                ald_filter_ids.append(int(ald_id))
-                
-        administrative_levels_ids = list(set(administrative_levels_ids))
+        administrative_levels_ids = get_export_administrative_level_ids(request)
 
         try:
             file_path = cvd_functions.get_cvd_under_file_excel_or_csv(
@@ -1834,7 +1856,7 @@ class DownloadCVDCSVView(PageMixin, LoginRequiredMixin, TemplateView):
             messages.info(request, _("An error has occurred..."))
 
         if not file_path:
-            return redirect('administrativelevels:list')
+            return redirect('administrativelevels:cvds_list')
         else:
             return download_file.download(
                 request, 

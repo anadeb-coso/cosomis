@@ -9,7 +9,7 @@
 {% block content %}
 <div class="dt-list-page">
     <form method="get" class="dt-filter-form">
-        {% include 'components/datatable/search_filter_card.html' with show_all_projects=True %}
+        {% include 'components/datatable/search_filter_card.html' with show_all_projects=True show_waves=True %}
         {% include 'components/datatable/admin_level_filter_card.html' %}
     </form>
 
@@ -35,6 +35,7 @@
                     <a class="btn btn-primary" href="{% url 'administrativelevels:geographical_unit_create' %}"><i class="fa fa-plus"></i> {% translate 'Create GU' %}</a>
                     {% endif %}
                     <a class="btn btn-primary" href="{% url 'administrativelevels:geographical_units_list' %}"><i class="fas fa-list"></i> {% translate 'GU' %}</a>
+                    <a class="btn btn-primary" href="{% url 'administrativelevels:villages_without_cvd' %}"><i class="fas fa-list"></i> {% translate 'Villages without CVD' %}</a>
                 </div>
             </div>
 

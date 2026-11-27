@@ -10,7 +10,18 @@ from cosomis.models_base import BaseModel, CustomQuerySet
 from authentication.models import Facilitator
 
     
-class AdministrativeLevel(BaseModel):
+class UpperNameMixin:
+    """The name is saved in uppercase (accents kept: "Dewa" -> "DEWA", "Kéran" -> "KÉRAN"). Done in
+    users_history, the step shared by save() and save_and_return_object() (BaseModel); a queryset .update()
+    bypasses it."""
+
+    def users_history(self, *args, **kwargs):
+        if self.name:
+            self.name = self.name.upper()
+        return super().users_history(*args, **kwargs)
+
+
+class AdministrativeLevel(UpperNameMixin, BaseModel):
     VILLAGE = 'Village'
     CANTON = 'Canton'
     COMMUNE = 'Commune'
@@ -37,8 +48,8 @@ class AdministrativeLevel(BaseModel):
     geographical_unit = models.ForeignKey('GeographicalUnit', null=True, blank=True, on_delete=models.SET_NULL, verbose_name=_("Geographical unit"))
     cvd = models.ForeignKey('CVD', null=True, blank=True, on_delete=models.SET_NULL, verbose_name=_("CVD"))
     type = models.CharField(max_length=255, verbose_name=_("Type"))
-    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, verbose_name=_("Latitude"))
-    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, verbose_name=_("Longitude"))
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, verbose_name=_("Latitude"))
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, verbose_name=_("Longitude"))
     frontalier = models.BooleanField(default=True, verbose_name=_("Frontalier"))
     rural = models.BooleanField(default=True, verbose_name=_("Rural"))
     created_date = models.DateTimeField(auto_now_add=True)
@@ -286,7 +297,7 @@ class GeographicalUnit(BaseModel):
         return self.get_name()
     
 
-class CVD(BaseModel):
+class CVD(UpperNameMixin, BaseModel):
     name = models.CharField(max_length=255, verbose_name=_("Name"))
     geographical_unit = models.ForeignKey('GeographicalUnit', on_delete=models.CASCADE, verbose_name=_("Geographical unit"))
     headquarters_village = models.ForeignKey('AdministrativeLevel', null=True, blank=True, on_delete=models.CASCADE, related_name='headquarters_village_of_the_cvd', verbose_name=_("Headquarters village"))
