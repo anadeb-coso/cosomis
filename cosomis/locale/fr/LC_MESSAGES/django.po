@@ -4649,6 +4649,19 @@ msgstr "Choisir un statut de zone"
 msgid "Choose one or more"
 msgstr "Choisir un ou plusieurs"
 
+#: .\administrativelevels\views_villages_without_cvd.py
+#: .\administrativelevels\templates\villages_without_cvd_list.html
+msgid "Villages without CVD"
+msgstr "Villages sans CVD"
+
+#: .\administrativelevels\templates\villages_without_cvd_list.html
+msgid "current project"
+msgstr "projet courant"
+
+#: .\administrativelevels\templates\datatable\village_without_cvd_row.html
+msgid "No project"
+msgstr "Aucun projet"
+
 #: .\administrativelevels\templates\cvds_list.html
 #: .\administrativelevels\templates\geographical_unit_list.html
 msgid "Create GU"
@@ -6450,266 +6463,266 @@ msgstr "non vérifiés"
 msgid "photo(s)"
 msgstr "photo(s)"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Missing column(s) in the file: %(columns)s"
 msgstr "Colonne(s) manquante(s) dans le fichier : %(columns)s"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "The file is empty."
 msgstr "Le fichier est vide."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "The file could not be read: %(error)s"
 msgstr "Le fichier n'a pas pu être lu : %(error)s"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Missing value(s): %(fields)s"
 msgstr "Valeur(s) manquante(s) : %(fields)s"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Invalid geographical unit number: « %(value)s »"
 msgstr "Numéro d'unité géographique invalide : « %(value)s »"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Canton « %(canton)s » matches several cantons: %(candidates)s"
 msgstr "Le canton « %(canton)s » correspond à plusieurs cantons : %(candidates)s"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Canton « %(canton)s » not found"
 msgstr "Canton « %(canton)s » introuvable"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Several villages with this name in the canton"
 msgstr "Plusieurs villages portent ce nom dans le canton"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Village not found in the canton %(canton)s"
 msgstr "Village introuvable dans le canton %(canton)s"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "GU %(number)s (line(s) %(lines)s)"
 msgstr "UG %(number)s (ligne(s) %(lines)s)"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "CVD « %(cvd)s » is given several geographical unit numbers: %(detail)s"
 msgstr "Le CVD « %(cvd)s » a plusieurs numéros d'unité géographique : %(detail)s"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Village « %(village)s » is listed several times (lines %(lines)s): only one is kept"
 msgstr "Le village « %(village)s » apparaît plusieurs fois (lignes %(lines)s) : une seule est retenue"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Village « %(village)s » is placed in several CVD or geographical units (lines %(lines)s)"
 msgstr "Le village « %(village)s » est placé dans plusieurs CVD ou unités géographiques (lignes %(lines)s)"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "CVD « %(cvd)s »: headquarters « %(value)s » (line %(line)s) is not one of the villages of the CVD"
 msgstr "CVD « %(cvd)s » : le siège « %(value)s » (ligne %(line)s) n'est pas un des villages du CVD"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "CVD « %(cvd)s » has several headquarters villages: %(villages)s"
 msgstr "Le CVD « %(cvd)s » a plusieurs villages sièges : %(villages)s"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "CVD « %(cvd)s »: no headquarters village given, « %(village)s » is used"
 msgstr "CVD « %(cvd)s » : aucun village siège indiqué, « %(village)s » est retenu"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Village « %(village)s » is not in the file but stays in the CVD « %(cvd)s »"
 msgstr "Le village « %(village)s » n'est pas dans le fichier mais reste dans le CVD « %(cvd)s »"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Line"
 msgstr "Ligne"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Reason"
 msgstr "Motif"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Close names in the canton"
 msgstr "Noms proches dans le canton"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Import geographical units and CVD"
 msgstr "Importer les unités géographiques et CVD"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Import cancelled: nothing has been saved."
 msgstr "Import annulé : rien n'a été enregistré."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "No file to import: load the file again."
 msgstr "Aucun fichier à importer : chargez à nouveau le fichier."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Nothing can be imported from this file."
 msgstr "Rien ne peut être importé depuis ce fichier."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Import done: %(units_created)s geographical unit(s) created, %(units_updated)s updated; %(cvds_created)s CVD created, %(cvds_updated)s updated; %(villages)s village(s) attached."
 msgstr "Import terminé : %(units_created)s unité(s) géographique(s) créée(s), %(units_updated)s mise(s) à jour ; %(cvds_created)s CVD créé(s), %(cvds_updated)s mis à jour ; %(villages)s village(s) rattaché(s)."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Choose a file to import."
 msgstr "Choisissez un fichier à importer."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Load the file"
 msgstr "Charger le fichier"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "The file must have one line per village with the columns below (other columns are ignored):"
 msgstr "Le fichier doit avoir une ligne par village avec les colonnes ci-dessous (les autres colonnes sont ignorées) :"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "locate the village (the canton is required)"
 msgstr "situent le village (le canton est obligatoire)"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "or"
 msgstr "ou"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "the village, which must already exist"
 msgstr "le village, qui doit déjà exister"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "villages of the same canton with the same CVD name are in the same CVD"
 msgstr "les villages d'un même canton portant le même nom de CVD sont dans le même CVD"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "OUI / NON for the village of the line, or the name of the headquarters village of the CVD"
 msgstr "OUI / NON pour le village de la ligne, ou le nom du village siège du CVD"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "number of the geographical unit in the canton; villages of the same canton with the same number are in the same geographical unit"
 msgstr "numéro de l'unité géographique dans le canton ; les villages d'un même canton portant le même numéro sont dans la même unité géographique"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Lines without CVD or geographical unit are ignored. Nothing is saved before you confirm the preview."
 msgstr "Les lignes sans CVD ni unité géographique sont ignorées. Rien n'est enregistré avant la confirmation de l'aperçu."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "File (Excel or CSV)"
 msgstr "Fichier (Excel ou CSV)"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Download the template"
 msgstr "Télécharger le canevas"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Lines read"
 msgstr "Lignes lues"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "new"
 msgstr "nouveau"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Villages attached"
 msgstr "Villages rattachés"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Villages not found"
 msgstr "Villages introuvables"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Geographical units excluded"
 msgstr "Unités géographiques écartées"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Villages of the file that do not exist"
 msgstr "Villages du fichier qui n'existent pas"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "These lines are ignored: create the villages (or fix their name in the file) and import again."
 msgstr "Ces lignes sont ignorées : créez les villages (ou corrigez leur nom dans le fichier) puis importez à nouveau."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "GU"
 msgstr "UG"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Incomplete lines (ignored)"
 msgstr "Lignes incomplètes (ignorées)"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Problem"
 msgstr "Problème"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Geographical units excluded from the import (inconsistent lines)"
 msgstr "Unités géographiques écartées de l'import (lignes incohérentes)"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Points to check"
 msgstr "Points à vérifier"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Geographical units and CVD to save"
 msgstr "Unités géographiques et CVD à enregistrer"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "existing"
 msgstr "existant"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Already in this geographical unit and not in the file (they stay in it):"
 msgstr "Déjà dans cette unité géographique et absents du fichier (ils y restent) :"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Currently"
 msgstr "Actuellement"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "moved"
 msgstr "déplacé"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "unchanged"
 msgstr "inchangé"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Confirm and save"
 msgstr "Confirmer et enregistrer"
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 msgid "Only the geographical units listed above will be saved."
 msgstr "Seules les unités géographiques listées ci-dessus seront enregistrées."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Preview of the file « %(file)s »: nothing has been saved yet. Check the result, then confirm or cancel."
 msgstr "Aperçu du fichier « %(file)s » : rien n'est encore enregistré. Vérifiez le résultat, puis confirmez ou annulez."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "%(n)s line(s) without CVD or geographical unit are ignored."
 msgstr "%(n)s ligne(s) sans CVD ni unité géographique sont ignorées."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Existing CVD « %(name)s » (%(canton)s) will no longer have any village (it is not deleted)."
 msgstr "Le CVD existant « %(name)s » (%(canton)s) n'aura plus aucun village (il n'est pas supprimé)."
 
-#: .dministrativelevelsunctions_import_ug_cvd.py
+#: .\administrativelevels\functions_import_ug_cvd.py
 #, python-format
 msgid "Existing geographical unit %(code)s (GU %(number)s, %(canton)s) will no longer have any village (it is not deleted)."
 msgstr "L'unité géographique existante %(code)s (UG %(number)s, %(canton)s) n'aura plus aucun village (elle n'est pas supprimée)."
@@ -6826,3 +6839,640 @@ msgstr "%(linked)s niveau(x) administratif(s) lié(s) au projet %(project)s."
 #, python-format
 msgid "%(n)s line(s) not saved:"
 msgstr "%(n)s ligne(s) non enregistrée(s) :"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "Related records deleted"
+msgstr "Enregistrements liés supprimés"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "Links removed"
+msgstr "Liens retirés"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "Records detached"
+msgstr "Enregistrements détachés"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "Blocking records"
+msgstr "Enregistrements bloquants"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "This item cannot be deleted: other records depend on it."
+msgstr "Cet élément ne peut pas être supprimé : d'autres enregistrements en dépendent."
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "No other record will be deleted."
+msgstr "Aucun autre enregistrement ne sera supprimé."
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "These links will be removed (the linked records are kept):"
+msgstr "Ces liens seront retirés (les enregistrements liés sont conservés) :"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "These records are kept but will no longer be attached to it:"
+msgstr "Ces enregistrements sont conservés mais n'y seront plus rattachés :"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "field"
+msgstr "champ"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "emptied"
+msgstr "vidé"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "already deleted"
+msgstr "déjà supprimé(e)s"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "permanently deleted"
+msgstr "supprimé(e)s définitivement"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+msgid "Delete permanently?"
+msgstr "Supprimer définitivement ?"
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+#, python-format
+msgid "You are about to permanently delete the %(type)s « %(label)s ». This action cannot be undone."
+msgstr "Vous allez supprimer définitivement %(type)s « %(label)s ». Cette action est irréversible."
+
+#: .\administrativelevels\templates\delete_with_cascade.html
+#, python-format
+msgid "… %(shown)s shown out of %(n)s"
+msgstr "… %(shown)s affiché(s) sur %(n)s"
+
+#: .\administrativelevels\views_delete.py
+#, python-format
+msgid "« %(object)s » has been deleted, with %(count)s related record(s)."
+msgstr "« %(object)s » a été supprimé, avec %(count)s enregistrement(s) lié(s)."
+
+#: .\administrativelevels\views_delete.py
+msgid "Delete administrative level"
+msgstr "Supprimer le niveau administratif"
+
+#: .\administrativelevels\views_delete.py
+msgid "Delete geographical unit"
+msgstr "Supprimer l'unité géographique"
+
+#: .\administrativelevels\views_delete.py
+msgid "Delete CVD"
+msgstr "Supprimer le CVD"
+
+#: .\reports\financial_reports.py
+msgid "Summary of sub-projects and infrastructures"
+msgstr "Synthèse des sous-projets et infrastructures"
+
+#: .\reports\financial_reports.py
+msgid "List of sub-projects and infrastructures"
+msgstr "Liste des sous-projets et infrastructures"
+
+#: .\reports\financial_reports.py
+msgid "Progress of the works"
+msgstr "Avancement des travaux"
+
+#: .\reports\financial_reports.py
+msgid "Works contracts"
+msgstr "Contrats des travaux"
+
+#: .\reports\financial_reports.py
+msgid "Beneficiaries of the sub-projects"
+msgstr "Bénéficiaires des sous-projets"
+
+#: .\reports\financial_reports.py
+msgid "Summary of the administrative levels"
+msgstr "Synthèse des niveaux administratifs"
+
+#: .\reports\financial_reports.py
+msgid "List of villages"
+msgstr "Liste des villages"
+
+#: .\reports\financial_reports.py
+msgid "List of CVDs"
+msgstr "Liste des CVD"
+
+#: .\reports\financial_reports.py
+msgid "List of supply orders"
+msgstr "Liste des bons de commande"
+
+#: .\reports\financial_reports.py
+msgid "Situation by supplier"
+msgstr "Situation par fournisseur"
+
+#: .\reports\financial_reports.py
+msgid "Summary of the facilitators"
+msgstr "Synthèse des animateurs"
+
+#: .\reports\financial_reports.py
+msgid "List of facilitators"
+msgstr "Liste des animateurs"
+
+#: .\reports\financial_reports.py
+msgid "Sub-projects and infrastructures"
+msgstr "Sous-projets et infrastructures"
+
+#: .\reports\financial_reports.py
+msgid "Sector: {value}"
+msgstr "Secteur : {value}"
+
+#: .\reports\financial_reports.py
+msgid "Type: {value}"
+msgstr "Type : {value}"
+
+#: .\reports\financial_reports.py
+msgid "Sub-projects"
+msgstr "Sous-projets"
+
+#: .\reports\operational_reports.py
+msgid "Average progress"
+msgstr "Avancement moyen"
+
+#: .\reports\operational_reports.py
+msgid "Contract amount (works)"
+msgstr "Montant des contrats (travaux)"
+
+#: .\reports\operational_reports.py
+msgid "Amount spent"
+msgstr "Montant dépensé"
+
+#: .\reports\operational_reports.py
+msgid "By sector"
+msgstr "Par secteur"
+
+#: .\reports\operational_reports.py
+msgid "By status"
+msgstr "Par statut"
+
+#: .\reports\operational_reports.py
+msgid "By type of structure"
+msgstr "Par type d'ouvrage"
+
+#: .\reports\operational_reports.py
+msgid "By commune"
+msgstr "Par commune"
+
+#: .\reports\operational_reports.py
+msgid "By canton"
+msgstr "Par canton"
+
+#: .\reports\operational_reports.py
+msgid "Sub-project / infrastructure"
+msgstr "Sous-projet / infrastructure"
+
+#: .\reports\operational_reports.py
+msgid "No."
+msgstr "N°"
+
+#: .\reports\operational_reports.py
+msgid "Locality"
+msgstr "Localité"
+
+#: .\reports\operational_reports.py
+msgid "Company (works)"
+msgstr "Entreprise (travaux)"
+
+#: .\reports\operational_reports.py
+msgid "Start of works"
+msgstr "Démarrage des travaux"
+
+#: .\reports\operational_reports.py
+msgid "Expected end"
+msgstr "Fin prévue"
+
+#: .\reports\operational_reports.py
+msgid "Completion"
+msgstr "Achèvement"
+
+#: .\reports\operational_reports.py
+msgid "Provisional acceptance"
+msgstr "Réception provisoire"
+
+#: .\reports\operational_reports.py
+msgid "Works started"
+msgstr "Travaux démarrés"
+
+#: .\reports\operational_reports.py
+msgid "Provisional acceptances"
+msgstr "Réceptions provisoires"
+
+#: .\reports\operational_reports.py
+msgid "Late works (expected end passed, not completed)"
+msgstr "Travaux en retard (fin prévue dépassée, non achevés)"
+
+#: .\reports\operational_reports.py
+msgid "Contracts"
+msgstr "Contrats"
+
+#: .\reports\operational_reports.py
+msgid "Works companies (ET)"
+msgstr "Entreprises de travaux (ET)"
+
+#: .\reports\operational_reports.py
+msgid "Furniture and equipment (EFME)"
+msgstr "Mobiliers et équipements (EFME)"
+
+#: .\reports\operational_reports.py
+msgid "Works supervisors (CT)"
+msgstr "Contrôleurs des travaux (CT)"
+
+#: .\reports\operational_reports.py
+msgid "SES controllers (CSES)"
+msgstr "Contrôleurs SES (CSES)"
+
+#: .\reports\operational_reports.py
+msgid "Total amount paid"
+msgstr "Montant total payé"
+
+#: .\reports\operational_reports.py
+msgid "By works company"
+msgstr "Par entreprise de travaux"
+
+#: .\reports\operational_reports.py
+msgid "Company"
+msgstr "Entreprise"
+
+#: .\reports\operational_reports.py
+msgid "Contract no."
+msgstr "N° de contrat"
+
+#: .\reports\operational_reports.py
+msgid "Signature"
+msgstr "Signature"
+
+#: .\reports\operational_reports.py
+msgid "Works amount"
+msgstr "Montant travaux"
+
+#: .\reports\operational_reports.py
+msgid "Company (EFME)"
+msgstr "Entreprise (EFME)"
+
+#: .\reports\operational_reports.py
+msgid "EFME amount"
+msgstr "Montant EFME"
+
+#: .\reports\operational_reports.py
+msgid "Total paid"
+msgstr "Total payé"
+
+#: .\reports\operational_reports.py
+msgid "Direct beneficiaries (men)"
+msgstr "Bénéficiaires directs (hommes)"
+
+#: .\reports\operational_reports.py
+msgid "Direct beneficiaries (women)"
+msgstr "Bénéficiaires directs (femmes)"
+
+#: .\reports\operational_reports.py
+msgid "Indirect beneficiaries (men)"
+msgstr "Bénéficiaires indirects (hommes)"
+
+#: .\reports\operational_reports.py
+msgid "Indirect beneficiaries (women)"
+msgstr "Bénéficiaires indirects (femmes)"
+
+#: .\reports\operational_reports.py
+msgid "Share of women"
+msgstr "Part des femmes"
+
+#: .\reports\operational_reports.py
+msgid "Direct men"
+msgstr "Directs hommes"
+
+#: .\reports\operational_reports.py
+msgid "Direct women"
+msgstr "Directs femmes"
+
+#: .\reports\operational_reports.py
+msgid "Indirect men"
+msgstr "Indirects hommes"
+
+#: .\reports\operational_reports.py
+msgid "Indirect women"
+msgstr "Indirects femmes"
+
+#: .\reports\operational_reports.py
+msgid "CVDs"
+msgstr "CVD"
+
+#: .\reports\operational_reports.py
+msgid "Villages with CVD"
+msgstr "Villages avec CVD"
+
+#: .\reports\operational_reports.py
+msgid "Villages by area status"
+msgstr "Villages par statut de zone"
+
+#: .\reports\operational_reports.py
+msgid "Share"
+msgstr "Part"
+
+#: .\reports\operational_reports.py
+msgid "Border"
+msgstr "Frontalier"
+
+#: .\reports\operational_reports.py
+msgid "Villages with a sub-project"
+msgstr "Villages avec un sous-projet"
+
+#: .\reports\operational_reports.py
+msgid "With a bank account"
+msgstr "Avec compte bancaire"
+
+#: .\reports\operational_reports.py
+msgid "Without a bank account"
+msgstr "Sans compte bancaire"
+
+#: .\reports\operational_reports.py
+msgid "Amount ordered"
+msgstr "Montant commandé"
+
+#: .\reports\operational_reports.py
+msgid "Suppliers"
+msgstr "Fournisseurs"
+
+#: .\reports\operational_reports.py
+msgid "Awaiting reception"
+msgstr "En attente de réception"
+
+#: .\reports\operational_reports.py
+msgid "Deliveries"
+msgstr "Livraisons"
+
+#: .\reports\operational_reports.py
+msgid "With reservations"
+msgstr "Avec réserves"
+
+#: .\reports\operational_reports.py
+msgid "Reception"
+msgstr "Réception"
+
+#: .\reports\operational_reports.py
+msgid "Community facilitators"
+msgstr "Animateurs communautaires"
+
+#: .\reports\operational_reports.py
+msgid "Technical facilitators"
+msgstr "Animateurs techniques"
+
+#: .\reports\operational_reports.py
+msgid "Villages without facilitator"
+msgstr "Villages sans animateur"
+
+#: .\reports\operational_reports.py
+msgid "Coverage rate"
+msgstr "Taux de couverture"
+
+#: .\reports\operational_reports.py
+msgid "By type of facilitator"
+msgstr "Par type d'animateur"
+
+#: .\reports\operational_reports.py
+msgid "Coverage by commune"
+msgstr "Couverture par commune"
+
+#: .\reports\gallery_export.py
+msgid "Sub-project: {value}"
+msgstr "Sous-projet : {value}"
+
+#: .\reports\gallery_export.py
+msgid "Photo gallery"
+msgstr "Galerie photos"
+
+#: .\reports\gallery_export.py
+msgid "Locality not specified"
+msgstr "Localité non précisée"
+
+#: .\reports\gallery_export.py
+msgid "Sub-project not specified"
+msgstr "Sous-projet non précisé"
+
+#: .\reports\gallery_export.py
+msgid "Activity not specified"
+msgstr "Activité non précisée"
+
+#: .\reports\gallery_export.py
+msgid "Community meeting photos are only included when a locality is chosen."
+msgstr "Les photos des réunions communautaires ne sont incluses que si une localité est choisie."
+
+#: .\reports\gallery_export.py
+msgid "Community meeting photos are left out: the filters chosen concern the infrastructures."
+msgstr "Les photos des réunions communautaires sont exclues : les filtres choisis concernent les infrastructures."
+
+#: .\reports\gallery_export.py
+msgid "Only the first {limit} photos out of {total} are included: narrow the filters to see the others."
+msgstr "Seules les {limit} premières photos sur {total} sont incluses : affinez les filtres pour voir les autres."
+
+#: .\reports\gallery_export.py
+msgid "Community meetings (investment cycle)"
+msgstr "Réunions communautaires (cycle d'investissement)"
+
+#: .\reports\gallery_export.py
+msgid "{count} photo(s) could not be read (file missing or format not supported) and are left out."
+msgstr "{count} photo(s) n'ont pas pu être lues (fichier absent ou format non pris en charge) et sont exclues."
+
+#: .\reports\gallery_export.py
+msgid "{count} photo(s) — generated on {now:%d/%m/%Y %H:%M}"
+msgstr "{count} photo(s) — générée(s) le {now:%d/%m/%Y %H:%M}"
+
+#: .\reports\gallery_export.py
+msgid "No photo for this selection."
+msgstr "Aucune photo pour cette sélection."
+
+#: .\reports\views.py
+msgid "The locality chosen no longer exists."
+msgstr "La localité choisie n'existe plus."
+
+#: .\reports\views.py
+msgid "Sub-projects / infrastructures"
+msgstr "Sous-projets / infrastructures"
+
+#: .\reports\views.py
+msgid "All photos"
+msgstr "Toutes les photos"
+
+#: .\reports\views.py
+msgid "Community meetings"
+msgstr "Réunions communautaires"
+
+#: .\reports\views.py
+msgid "Maximum number of photos"
+msgstr "Nombre maximum de photos"
+
+#: .\reports\views.py
+msgid "The sub-project chosen no longer exists."
+msgstr "Le sous-projet choisi n'existe plus."
+
+#: .\reports\templates\reports\reports.html
+msgid "The report reflects the data as of today, on the COSO letterhead (PDF and Word). Only the filters that apply to the chosen report are shown."
+msgstr "Le rapport reflète les données à ce jour, sur papier à en-tête COSO (PDF et Word). Seuls les filtres qui s'appliquent au rapport choisi sont affichés."
+
+#: .\reports\templates\reports\reports.html
+msgid "Photo gallery (Word / PDF)"
+msgstr "Galerie photos (Word / PDF)"
+
+#: .\reports\templates\reports\reports.html
+msgid "Generate the album"
+msgstr "Générer l'album"
+
+#: .\reports\templates\reports\reports.html
+msgid "Photos are grouped by locality, then by sub-project (infrastructures) or by activity (community meetings, which need a locality). A large album can take a few minutes."
+msgstr "Les photos sont regroupées par localité, puis par sous-projet (infrastructures) ou par activité (réunions communautaires, qui nécessitent une localité). Un album volumineux peut prendre quelques minutes."
+
+#: .\administrativelevels\templates\gallery\gallery.html
+msgid "Export the photos"
+msgstr "Exporter les photos"
+
+#: .\administrativelevels\templates\gallery\gallery.html
+msgid "Photo album of this selection (Word)"
+msgstr "Album photo de cette sélection (Word)"
+
+#: .\administrativelevels\templates\gallery\gallery.html
+msgid "Album"
+msgstr "Album"
+
+#: .\administrativelevels\templates\gallery\gallery.html
+msgid "Photo album of this selection (PDF)"
+msgstr "Album photo de cette sélection (PDF)"
+
+#: .\subprojects\templates\subproject_files\files.html
+msgid "Photo album of the subproject and its structures"
+msgstr "Album photo du sous-projet et de ses ouvrages"
+
+#: .\administrativelevels\functions_import_ug_cvd.py
+#, python-format
+msgid "Village « %(village)s » (%(canton)s) stays in the CVD « %(cvd)s » but has no geographical unit yet: it will be attached to GU %(number)s."
+msgstr "Le village « %(village)s » (%(canton)s) reste dans le CVD « %(cvd)s » mais n'a pas encore d'unité géographique : il sera rattaché à l'UG %(number)s."
+
+#: .\administrativelevels\functions_import_ug_cvd.py
+#, python-format
+msgid "Village « %(village)s » (%(canton)s) stays in the CVD « %(cvd)s » but changes geographical unit: GU %(current_number)s → GU %(number)s."
+msgstr "Le village « %(village)s » (%(canton)s) reste dans le CVD « %(cvd)s » mais change d'unité géographique : UG %(current_number)s → UG %(number)s."
+
+#: .\administrativelevels\functions_import_ug_cvd.py
+#, python-format
+msgid "Village « %(village)s » (%(canton)s) changes CVD: « %(current_cvd)s » (GU %(current_number)s) → « %(cvd)s » (GU %(number)s)."
+msgstr "Le village « %(village)s » (%(canton)s) change de CVD : « %(current_cvd)s » (UG %(current_number)s) → « %(cvd)s » (UG %(number)s)."
+
+#: .\administrativelevels\templates\geographical_unit_cvd_import.html
+msgid "Moved villages (points of attention)"
+msgstr "Villages déplacés (points d'attention)"
+
+#: .\administrativelevels\templates\components\download.html
+msgid "Leave empty to export all of them."
+msgstr "Laisser vide pour tout exporter."
+
+#: .\reports\operational_reports.py
+msgid "Sub-projects completed"
+msgstr "Sous-projets achevés"
+
+#: .\reports\operational_reports.py
+msgid "Infrastructures not started"
+msgstr "Infrastructures non démarrées"
+
+#: .\reports\operational_reports.py
+msgid "State of the sub-projects and infrastructures"
+msgstr "État des sous-projets et des infrastructures"
+
+#: .\reports\operational_reports.py
+msgid "Infrastructures under contract"
+msgstr "Infrastructures sous contrat"
+
+#: .\administrativelevels\templates\components\download.html
+msgid "Also export the FC and FT of the villages"
+msgstr "Exporter aussi les FC et FT des villages"
+
+#: .\administrativelevels\templates\components\download.html
+msgid "FC assigned on the current project, last stabilized FC and last stabilized FT of each village."
+msgstr "FC affecté sur le projet courant, dernier FC stabilisé et dernier FT stabilisé de chaque village."
+
+#: .\process_manager\admin.py
+msgid "All the selected administrative levels are already in this wave for this project."
+msgstr "Tous les niveaux administratifs choisis sont déjà dans cette vague pour ce projet."
+
+#: .\process_manager\admin.py
+#, python-format
+msgid "%(count)s administrative levels added to the wave: %(names)s"
+msgstr "%(count)s niveaux administratifs ajoutés à la vague : %(names)s"
+
+#: .\process_manager\admin.py
+#, python-format
+msgid "Already in this wave for this project, ignored: %(names)s"
+msgstr "Déjà dans cette vague pour ce projet, ignorés : %(names)s"
+
+#: .\reports\financial_reports.py
+msgid "Photos and coordinates of the structures"
+msgstr "Situation des photos et coordonnées des ouvrages"
+
+#: .\reports\financial_reports.py
+#, python-brace-format
+msgid "Component: {value}"
+msgstr "Composante : {value}"
+
+#: .\reports\operational_reports.py
+msgid "Completed structures"
+msgstr "Ouvrages achevés"
+
+#: .\reports\operational_reports.py
+msgid "Structures in progress"
+msgstr "Ouvrages en cours"
+
+#: .\reports\operational_reports.py
+msgid "Completed without 3 photos"
+msgstr "Achevés sans 3 photos"
+
+#: .\reports\operational_reports.py
+msgid "Completed with 3 photos"
+msgstr "Achevés avec 3 photos"
+
+#: .\reports\operational_reports.py
+msgid "In progress without photos"
+msgstr "En cours sans photos"
+
+#: .\reports\operational_reports.py
+msgid "In progress with photos"
+msgstr "En cours avec photos"
+
+#: .\reports\operational_reports.py
+msgid "Completed without coordinates"
+msgstr "Achevés sans coordonnées"
+
+#: .\reports\operational_reports.py
+msgid "Completed structures without 3 photos"
+msgstr "Ouvrages achevés sans 3 photos"
+
+#: .\reports\operational_reports.py
+msgid "Completed structures without coordinates"
+msgstr "Ouvrages achevés sans coordonnées"
+
+#: .\reports\operational_reports.py
+msgid "Situation by technical facilitator"
+msgstr "Situation par FT"
+
+#: .\reports\operational_reports.py
+msgid "TF"
+msgstr "FT"
+
+#: .\reports\operational_reports.py
+msgid "Without 3 photos"
+msgstr "Sans 3 photos"
+
+#: .\reports\operational_reports.py
+msgid "With 3 photos (%)"
+msgstr "Avec 3 photos (%)"
+
+#: .\reports\operational_reports.py
+msgid "Without coordinates"
+msgstr "Sans coordonnées"
+
+#: .\reports\operational_reports.py
+msgid "With coordinates (%)"
+msgstr "Avec coordonnées (%)"
+
+#: .\reports\operational_reports.py
+msgid "Overall (%)"
+msgstr "Global (%)"
+
+#: .\process_manager\wave_filters.py
+msgid "Waves"
+msgstr "Vagues"
