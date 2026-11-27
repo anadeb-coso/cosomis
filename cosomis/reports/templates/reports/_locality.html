@@ -1,0 +1,15 @@
+{% load i18n %}
+<div class="mb-2 js-geo-cascade" data-filter="locality" data-children-url="{% url 'administrativelevels:gallery_children' %}">
+    <label class="small font-weight-bold mb-0">{% translate "Locality" %}</label>
+    <div class="form-row">
+        {% for select in selects %}
+        <div class="col-6 col-md mb-1">
+            <select name="{{ select.key }}" class="form-control form-control-sm js-geo no-select2" data-level="{{ forloop.counter0 }}"
+                    aria-label="{{ select.label }}" {% if select.disabled %}disabled{% endif %}>
+                <option value="">{{ select.label }} : {% translate "All" %}</option>
+                {% for pk, name in select.options %}<option value="{{ pk }}" {% if pk == select.selected %}selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endfor %}
+    </div>
+</div>

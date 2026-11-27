@@ -173,8 +173,9 @@ def scope_from_params(params):
 
 
 # -- Infrastructures (SubprojectFile) ------------------------------------------------------------------------------
-def works_files(scope, project_ids, search=''):
-    """Files of the subprojects and structures of the scope (everywhere if None), newest first."""
+def works_files(scope, project_ids, search='', subproject_filters=None):
+    """Files of the subprojects and structures of the scope (everywhere if None), newest first.
+    `subproject_filters`: extra lookups on the subprojects (sector, type of structure, designation, id...)."""
     from subprojects.models import Subproject, SubprojectFile
     if scope is not None:
         subprojects = subprojects_queryset(project_ids, list(scope.villages), scope.cantons, scope.cvd_ids)
@@ -182,6 +183,8 @@ def works_files(scope, project_ids, search=''):
         subprojects = Subproject.objects.exclude(infrastructure_deleted=True)
         if project_ids:
             subprojects = subprojects.filter(pk__in=Subproject.objects.filter(projects__in=project_ids).values('pk'))
+    if subproject_filters:
+        subprojects = subprojects.filter(**subproject_filters)
     queryset = (SubprojectFile.objects.filter(subproject__in=subprojects.values('pk'))
                 .exclude(url__isnull=True).exclude(url='').exclude(url__startswith='file:'))
     if search:
@@ -190,7 +193,8 @@ def works_files(scope, project_ids, search=''):
     rows = queryset.order_by('-principal', '-date_taken', '-id').values(
         'id', 'name', 'url', 'file_type', 'date_taken', 'principal', 'subproject_id', 'subproject__number',
         'subproject__full_title_of_approved_subproject', 'subproject__location_subproject_realized__name',
-        'subproject__canton__name', 'subproject_step__wording')
+        'subproject__canton__name', 'subproject_step__wording', 'subproject__location_subproject_realized__parent__name',
+        'subproject__subproject_sector', 'description')
     files = []
     for r in rows:
         place = r['subproject__location_subproject_realized__name'] or r['subproject__canton__name'] or ''
@@ -200,6 +204,8 @@ def works_files(scope, project_ids, search=''):
             'date': format_date(r['date_taken']), 'sort_date': r['date_taken'], 'place': place,
             'context': ' - '.join(str(x) for x in (r['subproject__number'], r['subproject__full_title_of_approved_subproject']) if x),
             'context_url': reverse('subprojects:detail', args=[r['subproject_id']]) if r['subproject_id'] else '',
+            'canton': r['subproject__location_subproject_realized__parent__name'] or r['subproject__canton__name'] or '',
+            'sector': r['subproject__subproject_sector'] or '', 'description': r['description'] or '',
         })
     return files
 

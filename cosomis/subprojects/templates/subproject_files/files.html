@@ -67,6 +67,10 @@
         {% if total_count %}
         <a href="{{ zip_url }}" class="btn btn-sm btn-primary js-sf-zip" title="{% if total_count > zip_max_files %}{% blocktranslate with max=zip_max_files %}Limited to the first {{ max }} files{% endblocktranslate %}{% endif %}">
             <i class="fas fa-file-archive mr-1"></i>{% translate 'Download all' %} ({{ total_count }})</a>
+        {% if stats.photos %}
+        <a href="{% url 'rapports:gallery' %}?source=works&subproject={{ subproject.pk }}&format=docx" class="btn btn-sm btn-outline-primary" title="{% translate 'Photo album of the subproject and its structures' %}"><i class="fas fa-file-word mr-1"></i>{% translate 'Album' %} Word</a>
+        <a href="{% url 'rapports:gallery' %}?source=works&subproject={{ subproject.pk }}&format=pdf" target="_blank" class="btn btn-sm btn-outline-danger" title="{% translate 'Photo album of the subproject and its structures' %}"><i class="fas fa-file-pdf mr-1"></i>{% translate 'Album' %} PDF</a>
+        {% endif %}
         {% endif %}
     </div>
     <div class="sf-stats">

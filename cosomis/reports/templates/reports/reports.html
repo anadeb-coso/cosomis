@@ -4,21 +4,62 @@
 {% block content %}
 <div class="row">
 <div class="col-lg-5">
-    <div class="card card-outline card-primary"><div class="card-header"><b>{% translate "Generate a report" %}</b></div>
-    <form method="get" class="card-body" target="_blank">
-        {% for field in form %}<div class="mb-2"><label class="small font-weight-bold mb-0">{{ field.label }}</label>{{ field }}
-            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>{% endfor %}
+    <div class="card card-outline card-primary"><div class="card-header"><b><i class="fa fa-file mr-1"></i> {% translate "Generate a report" %}</b></div>
+    <form method="get" action="{% url 'rapports:home' %}" class="card-body js-report-form" target="_blank">
+        {% for error in form.non_field_errors %}<div class="alert alert-danger py-1 small">{{ error }}</div>{% endfor %}
+        {% include 'reports/_field.html' with field=form.report_type %}
+        {% include 'reports/_field.html' with field=form.project filter='project' %}
+        {% include 'reports/_field.html' with field=form.funding filter='funding' %}
+        {% include 'reports/_field.html' with field=form.component filter='component' %}
+        {% include 'reports/_locality.html' with selects=report_geo_selects %}
+        <div class="form-row">
+            <div class="col-md-6">{% include 'reports/_field.html' with field=form.sector filter='sector' %}</div>
+            <div class="col-md-6">{% include 'reports/_field.html' with field=form.subproject_type filter='subproject_type' %}</div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-6">{% include 'reports/_field.html' with field=form.designation filter='designation' %}</div>
+            <div class="col-md-6">{% include 'reports/_field.html' with field=form.year filter='year' %}</div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-8">{% include 'reports/_field.html' with field=form.title %}</div>
+            <div class="col-md-4">{% include 'reports/_field.html' with field=form.format %}</div>
+        </div>
         <button class="btn btn-primary"><i class="fa fa-file"></i> {% translate "Generate" %}</button>
-        <p class="small text-muted mt-2 mb-0">{% translate "The report reflects the financial data as of today, on the COSO letterhead (PDF and Word)." %}</p>
+        <p class="small text-muted mt-2 mb-0">{% translate "The report reflects the data as of today, on the COSO letterhead (PDF and Word). Only the filters that apply to the chosen report are shown." %}</p>
+    </form></div>
+
+    <div class="card card-outline card-success"><div class="card-header"><b><i class="fa fa-image mr-1"></i> {% translate "Photo gallery (Word / PDF)" %}</b></div>
+    <form method="get" action="{% url 'rapports:gallery' %}" class="card-body js-gallery-form" target="_blank">
+        {% for error in gallery_form.non_field_errors %}<div class="alert alert-danger py-1 small">{{ error }}</div>{% endfor %}
+        {% for error in gallery_form.subproject.errors %}<div class="alert alert-danger py-1 small">{{ error }}</div>{% endfor %}
+        {% include 'reports/_field.html' with field=gallery_form.source %}
+        {% include 'reports/_field.html' with field=gallery_form.project %}
+        {% include 'reports/_locality.html' with selects=gallery_geo_selects %}
+        <div class="form-row" data-filter="works">
+            <div class="col-md-4">{% include 'reports/_field.html' with field=gallery_form.sector %}</div>
+            <div class="col-md-4">{% include 'reports/_field.html' with field=gallery_form.subproject_type %}</div>
+            <div class="col-md-4">{% include 'reports/_field.html' with field=gallery_form.designation %}</div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-4">{% include 'reports/_field.html' with field=gallery_form.year %}</div>
+            <div class="col-md-4">{% include 'reports/_field.html' with field=gallery_form.limit %}</div>
+            <div class="col-md-4">{% include 'reports/_field.html' with field=gallery_form.format %}</div>
+        </div>
+        {% include 'reports/_field.html' with field=gallery_form.title %}
+        <button class="btn btn-success"><i class="fa fa-images"></i> {% translate "Generate the album" %}</button>
+        <p class="small text-muted mt-2 mb-0">{% translate "Photos are grouped by locality, then by sub-project (infrastructures) or by activity (community meetings, which need a locality). A large album can take a few minutes." %}</p>
     </form></div>
 </div>
 <div class="col-lg-7">
     <div class="card"><div class="card-header"><b>{% translate "Predefined reports" %}</b></div><div class="card-body p-0">
-        <table class="table table-sm mb-0">{% for code, label in types %}
-            <tr><td>{{ label }}</td><td class="text-right text-nowrap">
+        <table class="table table-sm mb-0">{% for group in type_groups %}
+            <tr class="table-light"><th colspan="2" class="text-uppercase small text-muted pt-2">{{ group.label }}</th></tr>
+            {% for code, label in group.types %}
+            <tr><td class="pl-3">{{ label }}</td><td class="text-right text-nowrap">
                 <a href="?report_type={{ code }}&format=pdf" target="_blank" class="btn btn-xs btn-outline-danger"><i class="fa fa-file-pdf-o"></i> PDF</a>
                 <a href="?report_type={{ code }}&format=docx" class="btn btn-xs btn-outline-primary"><i class="fa fa-file-word-o"></i> Word</a>
                 <a href="?report_type={{ code }}&format=xlsx" class="btn btn-xs btn-outline-success"><i class="fa fa-file-excel-o"></i> Excel</a></td></tr>
+            {% endfor %}
         {% endfor %}</table>
     </div></div>
     {% if templates is not None %}
@@ -40,4 +81,68 @@
     {% endif %}
 </div>
 </div>
+{{ type_filters|json_script:"report-type-filters" }}
+<script>
+// jQuery is loaded at the bottom of the page: run once the page is parsed. The change events are listened to with
+// jQuery, so they are also received if a list is turned into a select2 (which sends only jQuery events).
+document.addEventListener('DOMContentLoaded', function () {
+    // Show only the filters of the chosen report; hidden filters are disabled so they are not sent.
+    function toggle(element, visible) {
+        element.style.display = visible ? '' : 'none';
+        element.querySelectorAll('select, input').forEach(function (input) {
+            if (!visible) { input.disabled = true; }
+            else if (!input.classList.contains('js-geo') || input.dataset.level === '0' || input.options.length > 1) { input.disabled = false; }
+        });
+    }
+    var filters = JSON.parse(document.getElementById('report-type-filters').textContent);
+    var reportForm = document.querySelector('.js-report-form');
+    var reportType = reportForm.querySelector('[name=report_type]');
+    function refreshReport() {
+        var allowed = filters[reportType.value] || [];
+        reportForm.querySelectorAll('[data-filter]').forEach(function (el) { toggle(el, allowed.indexOf(el.dataset.filter) !== -1); });
+    }
+    $(reportType).on('change', refreshReport);
+    refreshReport();
+
+    var galleryForm = document.querySelector('.js-gallery-form');
+    var source = galleryForm.querySelector('[name=source]');
+    function refreshGallery() {
+        galleryForm.querySelectorAll('[data-filter=works]').forEach(function (el) { toggle(el, source.value !== 'cycle'); });
+    }
+    $(source).on('change', refreshGallery);
+    refreshGallery();
+
+    // Region > prefecture > commune > canton > village: choosing a level loads its sub-levels.
+    document.querySelectorAll('.js-geo-cascade').forEach(function (cascade) {
+        var selects = Array.prototype.slice.call(cascade.querySelectorAll('.js-geo'));
+        selects.forEach(function (select, index) {
+            $(select).on('change', function () {
+                selects.slice(index + 1).forEach(function (next) {
+                    next.length = 1; next.disabled = true;
+                });
+                var child = selects[index + 1];
+                if (!child || !select.value) { return; }
+                var parent = select.value;
+                fetch(cascade.dataset.childrenUrl + '?parent=' + encodeURIComponent(parent), {credentials: 'same-origin'})
+                    .then(function (response) { return response.json(); })
+                    .then(function (data) {
+                        if (select.value !== parent) { return; }  // another level was chosen meanwhile
+                        data.values.forEach(function (item) { child.add(new Option(item.name, item.id)); });
+                        child.disabled = data.values.length === 0;
+                    });
+            });
+        });
+    });
+});
+</script>
 {% endblock %}
+
+{% block select2 %}
+    <script type="text/javascript">
+        // Width set explicitly: some lists are hidden when select2 starts (filters of another report), and would
+        // otherwise come back with no width. The locality lists (`no-select2`) stay plain lists.
+        $(document).ready(function () {
+            $("select").not(".no-select2").select2({width: '100%'});
+        });
+    </script>
+{% endblock select2 %}

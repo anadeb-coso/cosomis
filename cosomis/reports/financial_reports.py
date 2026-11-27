@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 from io import BytesIO
 from types import SimpleNamespace
+from xml.sax.saxutils import escape
 
 from django.conf import settings
 from django.db import models
@@ -44,6 +45,7 @@ GREY = '#2F3740'  # dark grey: secondary text must stay readable once printed
 
 
 class ReportType(models.TextChoices):
+    # Financial reports
     SUMMARY = 'SUMMARY', _('Summary of the financial situation')
     BY_PROJECT = 'BY_PROJECT', _('Situation by IDA project')
     BY_FUNDING = 'BY_FUNDING', _('Situation by credit / grant')
@@ -51,6 +53,71 @@ class ReportType(models.TextChoices):
     DISBURSEMENTS = 'DISBURSEMENTS', _('List of disbursements')
     BANK_TRANSFERS = 'BANK_TRANSFERS', _('List of bank transfers')
     ACCOUNT_BALANCES = 'ACCOUNT_BALANCES', _('Account balances')
+    # Sub-projects and infrastructures (reports.operational_reports)
+    SP_SUMMARY = 'SP_SUMMARY', _('Summary of sub-projects and infrastructures')
+    SP_LIST = 'SP_LIST', _('List of sub-projects and infrastructures')
+    SP_PROGRESS = 'SP_PROGRESS', _('Progress of the works')
+    SP_CONTRACTS = 'SP_CONTRACTS', _('Works contracts')
+    SP_BENEFICIARIES = 'SP_BENEFICIARIES', _('Beneficiaries of the sub-projects')
+    SP_PHOTOS = 'SP_PHOTOS', _('Photos and coordinates of the structures')
+    # Administrative levels
+    ADM_SUMMARY = 'ADM_SUMMARY', _('Summary of the administrative levels')
+    ADM_VILLAGES = 'ADM_VILLAGES', _('List of villages')
+    ADM_NO_CVD = 'ADM_NO_CVD', _('Villages without CVD')
+    ADM_CVD = 'ADM_CVD', _('List of CVDs')
+    # Procurement
+    PROC_ORDERS = 'PROC_ORDERS', _('List of supply orders')
+    PROC_SUPPLIERS = 'PROC_SUPPLIERS', _('Situation by supplier')
+    PROC_DELIVERIES = 'PROC_DELIVERIES', _('Deliveries and receptions')
+    # Facilitators
+    FAC_SUMMARY = 'FAC_SUMMARY', _('Summary of the facilitators')
+    FAC_LIST = 'FAC_LIST', _('List of facilitators')
+
+
+class ReportCategory(models.TextChoices):
+    FINANCIAL = 'financial', _('Financial')
+    SUBPROJECTS = 'subprojects', _('Sub-projects and infrastructures')
+    ADMINISTRATIVE = 'administrative', _('Administrative levels')
+    PROCUREMENT = 'procurement', _('Procurement')
+    FACILITATORS = 'facilitators', _('Facilitators')
+
+
+CATEGORY_PREFIXES = {'SP_': ReportCategory.SUBPROJECTS, 'ADM_': ReportCategory.ADMINISTRATIVE,
+                     'PROC_': ReportCategory.PROCUREMENT, 'FAC_': ReportCategory.FACILITATORS}
+# Filters each category of report takes into account (the others are hidden in the form and ignored).
+CATEGORY_FILTERS = {
+    ReportCategory.FINANCIAL: ('project', 'funding', 'year'),
+    ReportCategory.SUBPROJECTS: ('project', 'locality', 'sector', 'subproject_type', 'designation'),
+    ReportCategory.ADMINISTRATIVE: ('project', 'locality'),
+    ReportCategory.PROCUREMENT: ('project', 'locality', 'sector', 'year'),
+    ReportCategory.FACILITATORS: ('project', 'locality'),
+}
+
+
+# Reports whose filters differ from those of their category.
+TYPE_FILTERS = {
+    ReportType.SP_PHOTOS: ('project', 'component'),
+}
+
+
+def report_filters(report_type):
+    """Filters the report takes into account (the others are hidden in the form and ignored)."""
+    return TYPE_FILTERS.get(report_type) or CATEGORY_FILTERS[report_category(report_type)]
+
+
+def report_category(report_type):
+    for prefix, category in CATEGORY_PREFIXES.items():
+        if str(report_type).startswith(prefix):
+            return category
+    return ReportCategory.FINANCIAL
+
+
+def grouped_report_choices():
+    """[(category label, [(code, label), ...]), ...] for a grouped drop-down list."""
+    groups = {category: [] for category in ReportCategory}
+    for code, label in ReportType.choices:
+        groups[report_category(code)].append((code, label))
+    return [(category.label, choices) for category, choices in groups.items()]
 
 
 @dataclass
@@ -63,6 +130,15 @@ class ReportParameters:
     introduction: str = ''
     recipient_mention: str = ''
     signatory: str = ''
+    locality: object = None  # AdministrativeLevel (region ... village)
+    sector: str = ''
+    subproject_type: str = ''
+    designation: str = ''  # 'Subproject' (sub-projects) or 'Infrastructure' (every structure)
+    component: object = None  # subprojects.Component (with its sub-components)
+
+    @property
+    def category(self):
+        return report_category(self.report_type)
 
     @classmethod
     def from_template(cls, template):
@@ -71,12 +147,23 @@ class ReportParameters:
                    recipient_mention=template.recipient_mention or '', signatory=template.signatory or '')
 
     def scope(self):
+        filters = report_filters(self.report_type)
         criteria = []
         if self.project:
             criteria.append(gettext("Project: {value}").format(value=self.project))
-        if self.funding:
+        if self.component and 'component' in filters:
+            criteria.append(gettext("Component: {value}").format(value=self.component))
+        if self.funding and 'funding' in filters:
             criteria.append(gettext("Credit/Grant: {value}").format(value=self.funding))
-        if self.year:
+        if self.locality and 'locality' in filters:
+            criteria.append(f"{gettext(self.locality.type)} {self.locality.name}")
+        if self.sector and 'sector' in filters:
+            criteria.append(gettext("Sector: {value}").format(value=self.sector))
+        if self.subproject_type and 'subproject_type' in filters:
+            criteria.append(gettext("Type: {value}").format(value=self.subproject_type))
+        if self.designation and 'designation' in filters:
+            criteria.append(gettext("Sub-projects") if self.designation == 'Subproject' else gettext("Infrastructures"))
+        if self.year and 'year' in filters:
             criteria.append(gettext("Year: {value}").format(value=self.year))
         return " · ".join(criteria) or gettext("All projects")
 
@@ -105,14 +192,23 @@ def _dashboard_context(p):
     return view.get_context_data()
 
 
-def _section(title, headers, rows, numeric=()):
+def _section(title, headers, rows, numeric=(), widths=None):
     """A generic table, rendered the same way in PDF and Excel. `numeric` = indexes
-    of the amount columns (right-aligned, numbers in Excel)."""
-    return {'title': str(title), 'headers': [str(h) for h in headers], 'rows': rows, 'numeric': set(numeric)}
+    of the amount columns (right-aligned, numbers in Excel); `widths` = relative widths of the
+    columns in the PDF (default: a wider first column, the others equal)."""
+    return {'title': str(title), 'headers': [str(h) for h in headers], 'rows': rows, 'numeric': set(numeric),
+            'widths': widths}
 
 
 def compute(p):
-    """Report data, independent of the output format."""
+    """Report data, independent of the output format: {'kpis': [(label, value)], 'sections': [_section(...)]}."""
+    if p.category != ReportCategory.FINANCIAL:
+        from reports.operational_reports import compute as operational_compute
+        return operational_compute(p)
+    return financial_compute(p)
+
+
+def financial_compute(p):
     from financial.models.financial import BankTransfer, Disbursement, DisbursementRequest
 
     ctx = _dashboard_context(p)
@@ -208,6 +304,56 @@ def compute(p):
 
 
 # --------------------------------------------------------------------------- PDF
+def _kpi_table(kpis, width, cell, green):
+    """Key figures, 5 per row: a row of labels above a row of values (bold)."""
+    from reportlab.lib import colors
+    from reportlab.platypus import Paragraph, Table, TableStyle
+
+    rows = []
+    for start in range(0, len(kpis), 5):
+        chunk = list(kpis[start:start + 5])
+        chunk += [('', '')] * (5 - len(chunk))
+        rows.append([Paragraph(escape(str(label)), cell) for label, _v in chunk])
+        rows.append([str(v) for _l, v in chunk])
+    style = [('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor(GREY)), ('BOX', (0, 0), (-1, -1), 0.5, green),
+             ('VALIGN', (0, 0), (-1, -1), 'TOP')]
+    for value_row in range(1, len(rows), 2):
+        style += [('FONTNAME', (0, value_row), (-1, value_row), 'Helvetica-Bold'),
+                  ('FONTSIZE', (0, value_row), (-1, value_row), 10),
+                  ('TEXTCOLOR', (0, value_row), (-1, value_row), colors.black),
+                  ('BOTTOMPADDING', (0, value_row), (-1, value_row), 8)]
+    table = Table(rows, colWidths=[width / 5] * 5)
+    table.setStyle(TableStyle(style))
+    return table
+
+
+def pdf_page_callbacks():
+    """onFirstPage / onLaterPages drawing the COSO/MFB letterhead: header (logos) on the first page only,
+    footer band (address) and page number on every page."""
+    from reportlab.lib import colors
+    from reportlab.lib.units import cm
+    from reportlab.lib.utils import ImageReader
+
+    top, bottom = letterhead_parts()
+    top = ImageReader(top) if top else None
+    bottom = ImageReader(bottom) if bottom else None
+
+    def page_decoration(canvas, doc, first_page):
+        canvas.saveState()
+        width, height = doc.pagesize
+        if first_page and top:
+            canvas.drawImage(top, 0, height * (1 - LETTERHEAD_TOP_SHARE), width=width, height=height * LETTERHEAD_TOP_SHARE)
+        if bottom:
+            canvas.drawImage(bottom, 0, 0, width=width, height=height * LETTERHEAD_BOTTOM_SHARE)
+        canvas.setFont('Helvetica', 8)
+        canvas.setFillColor(colors.HexColor(GREY))
+        canvas.drawRightString(width - 1.8 * cm, height - (4.6 if first_page else 1.0) * cm,
+                               gettext("Page {page}").format(page=doc.page))
+        canvas.restoreState()
+
+    return (lambda c, d: page_decoration(c, d, True)), (lambda c, d: page_decoration(c, d, False))
+
+
 def pdf(p):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
@@ -226,64 +372,38 @@ def pdf(p):
     cell = ParagraphStyle('c', parent=styles['Normal'], fontSize=7.5, leading=9, textColor=colors.black)
     head_cell = ParagraphStyle('hc', parent=cell, textColor=colors.white, fontName='Helvetica-Bold')
 
-    from reportlab.lib.utils import ImageReader
-
-    top, bottom = letterhead_parts()
-    top = ImageReader(top) if top else None
-    bottom = ImageReader(bottom) if bottom else None
-
-    def page_decoration(canvas, doc, first_page):
-        # Letterhead header (logos) on the first page only; footer band (address) on every page.
-        canvas.saveState()
-        width, height = doc.pagesize
-        if first_page and top:
-            canvas.drawImage(top, 0, height * (1 - LETTERHEAD_TOP_SHARE), width=width, height=height * LETTERHEAD_TOP_SHARE)
-        if bottom:
-            canvas.drawImage(bottom, 0, 0, width=width, height=height * LETTERHEAD_BOTTOM_SHARE)
-        canvas.setFont('Helvetica', 8)
-        canvas.setFillColor(colors.HexColor(GREY))
-        canvas.drawRightString(width - 1.8 * cm, height - (4.6 if first_page else 1.0) * cm,
-                               gettext("Page {page}").format(page=doc.page))
-        canvas.restoreState()
-
     # Small top margin on every page; the first page adds a spacer below its letterhead header.
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.5 * cm,
                             bottomMargin=3.4 * cm, title=p.display_title(), author="COSO")
     width = A4[0] - 3.6 * cm
-    elements = [Paragraph(p.display_title(), title_style),
-                Paragraph(gettext("{scope} — situation as of {now:%d/%m/%Y %H:%M}").format(
-                    scope=p.scope(), now=timezone.localtime()), subtitle), Spacer(1, 6)]
+    # Every text goes through escape(): Paragraph parses its text as markup (a name with "&" or "<" breaks it).
+    elements = [Paragraph(escape(p.display_title()), title_style),
+                Paragraph(escape(gettext("{scope} — situation as of {now:%d/%m/%Y %H:%M}").format(
+                    scope=p.scope(), now=timezone.localtime())), subtitle), Spacer(1, 6)]
     if p.recipient_mention:
-        elements.insert(0, Paragraph(p.recipient_mention, ParagraphStyle('m', parent=normal, alignment=2)))
+        elements.insert(0, Paragraph(escape(p.recipient_mention), ParagraphStyle('m', parent=normal, alignment=2)))
     if p.introduction:
-        elements += [Paragraph(p.introduction.replace('\n', '<br/>'), normal), Spacer(1, 4)]
+        elements += [Paragraph(escape(p.introduction).replace('\n', '<br/>'), normal), Spacer(1, 4)]
 
-    elements.append(Paragraph(gettext("Key figures"), h2))
     kpis = data['kpis']
-    rows = []
-    for start in range(0, len(kpis), 5):
-        chunk = kpis[start:start + 5]
-        rows.append([Paragraph(label, cell) for label, _v in chunk])
-        rows.append([str(v) for _l, v in chunk])
-    kpi_table = Table(rows, colWidths=[width / 5] * 5)
-    kpi_table.setStyle(TableStyle([
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor(GREY)), ('FONTNAME', (0, 1), (-1, 1), 'Helvetica-Bold'),
-        ('FONTNAME', (0, 3), (-1, 3), 'Helvetica-Bold'), ('FONTSIZE', (0, 1), (-1, 1), 10), ('FONTSIZE', (0, 3), (-1, 3), 10),
-        ('TEXTCOLOR', (0, 1), (-1, 1), colors.black), ('TEXTCOLOR', (0, 3), (-1, 3), colors.black),
-        ('BOTTOMPADDING', (0, 1), (-1, 1), 8), ('BOX', (0, 0), (-1, -1), 0.5, green), ('VALIGN', (0, 0), (-1, -1), 'TOP')]))
-    elements.append(kpi_table)
+    if kpis:
+        elements.append(Paragraph(gettext("Key figures"), h2))
+        elements.append(_kpi_table(kpis, width, cell, green))
 
     for section in data['sections']:
-        elements.append(Paragraph(f"{section['title']} ({len(section['rows'])})", h2))
+        elements.append(Paragraph(escape(f"{section['title']} ({len(section['rows'])})"), h2))
         if not section['rows']:
             elements.append(Paragraph(gettext("No data for this selection."), normal))
             continue
         columns = len(section['headers'])
-        first = width * (0.26 if columns > 6 else 0.3)
-        col_widths = [first] + [(width - first) / (columns - 1)] * (columns - 1)
-        lines = [[Paragraph(h, head_cell) for h in section['headers']]]
+        if section.get('widths'):
+            col_widths = [width * w / sum(section['widths']) for w in section['widths']]
+        else:
+            first = width * (0.26 if columns > 6 else 0.3)
+            col_widths = [first] + [(width - first) / (columns - 1)] * (columns - 1)
+        lines = [[Paragraph(escape(h), head_cell) for h in section['headers']]]
         for row in section['rows']:
-            lines.append([str(v) if i in section['numeric'] else Paragraph(str(v), cell) for i, v in enumerate(row)])
+            lines.append([str(v) if i in section['numeric'] else Paragraph(escape(str(v)), cell) for i, v in enumerate(row)])
         table = Table(lines, colWidths=col_widths, repeatRows=1)
         style = [
             ('BACKGROUND', (0, 0), (-1, 0), green), ('FONTSIZE', (0, 1), (-1, -1), 7.5),
@@ -295,10 +415,10 @@ def pdf(p):
         elements.append(table)
 
     if p.signatory:
-        elements += [Spacer(1, 16), Paragraph(p.signatory, ParagraphStyle('s', parent=normal, alignment=2))]
+        elements += [Spacer(1, 16), Paragraph(escape(p.signatory), ParagraphStyle('s', parent=normal, alignment=2))]
     elements.insert(0, Spacer(1, 3.7 * cm))
-    doc.build(elements, onFirstPage=lambda c, d: page_decoration(c, d, True),
-              onLaterPages=lambda c, d: page_decoration(c, d, False))
+    on_first_page, on_later_pages = pdf_page_callbacks()
+    doc.build(elements, onFirstPage=on_first_page, onLaterPages=on_later_pages)
     return buffer.getvalue()
 
 

@@ -2,7 +2,6 @@
 
 The letterhead is a full-page image: its top part (logos) goes in the page header and
 its bottom band (address) in the page footer, so it appears on every page."""
-import os
 from io import BytesIO
 
 from django.utils import timezone
@@ -11,18 +10,12 @@ from django.utils.translation import gettext
 from reports.financial_reports import (GREEN, GREY, LETTERHEAD_BOTTOM_SHARE, LETTERHEAD_TOP_SHARE, SOFT_GREEN,
                                        compute, letterhead_parts)
 
-def word(p):
+def new_document():
+    """A Word document on the COSO/MFB letterhead (A4, Arial 9): header (logos) on the first page only,
+    footer band (address) on every page."""
     from docx import Document
-    from docx.enum.table import WD_TABLE_ALIGNMENT
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
-    from docx.oxml import OxmlElement
-    from docx.oxml.ns import qn
-    from docx.shared import Cm, Pt, RGBColor
+    from docx.shared import Cm, Pt
 
-    data = compute(p)
-    green = RGBColor.from_string(GREEN.lstrip('#'))
-    dark = RGBColor.from_string(GREY.lstrip('#'))
-    white = RGBColor(0xFF, 0xFF, 0xFF)
     document = Document()
     document.styles['Normal'].font.name = 'Arial'
     document.styles['Normal'].font.size = Pt(9)
@@ -34,7 +27,6 @@ def word(p):
     # Small top margin: on the first page, the taller letterhead header pushes the text down.
     section.top_margin, section.bottom_margin = Cm(1.5), Cm(3.6)
     section.header_distance = section.footer_distance = Cm(0)
-    # Letterhead header (logos) on the first page only; footer band (address) on every page.
     section.different_first_page_header_footer = True
 
     top, bottom = letterhead_parts()
@@ -51,6 +43,21 @@ def word(p):
         paragraph.paragraph_format.right_indent = -margin
         paragraph.paragraph_format.space_after = Pt(0)
         paragraph.add_run().add_picture(picture, width=Cm(21), height=Cm(29.7 * share))
+    return document
+
+
+def word(p):
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Pt, RGBColor
+
+    data = compute(p)
+    green = RGBColor.from_string(GREEN.lstrip('#'))
+    dark = RGBColor.from_string(GREY.lstrip('#'))
+    white = RGBColor(0xFF, 0xFF, 0xFF)
+    document = new_document()
 
     def shade(cell, color):
         fill = OxmlElement('w:shd')
@@ -93,15 +100,16 @@ def word(p):
     if p.introduction:
         text(p.introduction)
 
-    heading(gettext("Key figures"))
     kpis = data['kpis']
-    table = document.add_table(rows=0, cols=5)
-    table.style = 'Table Grid'
-    for start in range(0, len(kpis), 5):
-        labels, values = table.add_row().cells, table.add_row().cells
-        for index, (label, value) in enumerate(kpis[start:start + 5]):
-            write(labels[index], label, color=dark, size=7.5)
-            write(values[index], value, bold=True, size=10)
+    if kpis:
+        heading(gettext("Key figures"))
+        table = document.add_table(rows=0, cols=5)
+        table.style = 'Table Grid'
+        for start in range(0, len(kpis), 5):
+            labels, values = table.add_row().cells, table.add_row().cells
+            for index, (label, value) in enumerate(kpis[start:start + 5]):
+                write(labels[index], label, color=dark, size=7.5)
+                write(values[index], value, bold=True, size=10)
 
     for block in data['sections']:
         heading(f"{block['title']} ({len(block['rows'])})")

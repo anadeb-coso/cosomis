@@ -49,6 +49,12 @@
     </div>
     {% endif %}
     <div class="ml-auto">
+        {% if not needs_scope and not no_results %}
+        <div class="btn-group btn-group-sm mr-1" role="group" aria-label="{% translate 'Export the photos' %}">
+            <a href="{{ export_urls.docx }}" class="btn btn-outline-primary" title="{% translate 'Photo album of this selection (Word)' %}"><i class="fas fa-file-word"></i> {% translate 'Album' %} Word</a>
+            <a href="{{ export_urls.pdf }}" target="_blank" class="btn btn-outline-danger" title="{% translate 'Photo album of this selection (PDF)' %}"><i class="fas fa-file-pdf"></i> {% translate 'Album' %} PDF</a>
+        </div>
+        {% endif %}
         <button type="button" class="btn btn-outline-secondary btn-sm" data-toggle="modal" data-target="#attachmentFilterModal"><i class="fas fa-sliders-h"></i> {% translate 'More filters' %}</button>
     </div>
 </div>

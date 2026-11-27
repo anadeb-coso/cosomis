@@ -1,4 +1,5 @@
-"""Reports page: predefined financial reports, on-demand generator (PDF, Word or Excel)
+"""Reports page: predefined reports (financial, sub-projects and infrastructures, administrative levels,
+procurement, facilitators), on-demand generator (PDF, Word or Excel), photo gallery albums (Word or PDF)
 and periodic report templates sent by email."""
 from django import forms
 from django.contrib import messages
@@ -13,12 +14,18 @@ from django.utils.translation import gettext, gettext_lazy as _
 from django.views import generic
 from django.views.decorators.http import require_POST
 
+from administrativelevels.functions_gallery import scope_from_params
+from administrativelevels.models import AdministrativeLevel
+from administrativelevels.views_gallery import GalleryView
 from financial.models.funding import Funding
-from reports.financial_reports import ReportParameters, ReportType, excel, pdf
+from reports.financial_reports import (ReportParameters, ReportType, excel, grouped_report_choices, pdf, report_category,
+                                       report_filters)
+from reports.gallery_export import (ALL, DEFAULT_LIMIT, LIMIT_CHOICES, MEETINGS, WORKS, GalleryParameters,
+                                    RENDERERS as GALLERY_RENDERERS)
 from reports.word_report import word
 from financial.models.report_template import ReportTemplate
 from reports.sending import send
-from subprojects.models import Project
+from subprojects.models import Component, Project, Subproject, SubprojectSector, SubprojectType
 
 CONTENT_TYPES = {
     'pdf': 'application/pdf',
@@ -46,19 +53,112 @@ def _with_form_control(form):
             field.widget.attrs['class'] = 'form-control'
 
 
-class ReportForm(forms.Form):
-    report_type = forms.ChoiceField(choices=ReportType.choices, label=_("Report"))
+GEO_KEYS = ('village', 'canton', 'commune', 'prefecture', 'region')  # finest first
+DESIGNATIONS = [('', _("All")), ('Subproject', _("Sub-projects")), ('Infrastructure', _("Infrastructures"))]
+
+
+def _reference_choices(model):
+    return [('', gettext("All"))] + list(model.choices(empty=False))
+
+
+class LocalityMixin:
+    """Region > prefecture > commune > canton > village lists (rendered by reports/_locality.html, filled in
+    the browser): the finest level chosen is the locality of the report."""
+
+    def add_locality_fields(self):
+        for key in GEO_KEYS:
+            self.fields[key] = forms.IntegerField(required=False, widget=forms.HiddenInput)
+
+    def clean_locality(self):
+        for key in GEO_KEYS:
+            if self.cleaned_data.get(key):
+                level = AdministrativeLevel.objects.filter(pk=self.cleaned_data[key]).first()
+                if level is None:
+                    raise forms.ValidationError(gettext("The locality chosen no longer exists."))
+                return level
+        return None
+
+
+class ComponentChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, component):
+        return f"{component} ({component.project})" if component.project_id else str(component)
+
+
+class ReportForm(LocalityMixin, forms.Form):
+    report_type = forms.ChoiceField(label=_("Report"))
     project = forms.ModelChoiceField(Project.objects.all().order_by('name'), required=False, label=_("IDA project"),
                                      empty_label=_("All"))
     funding = forms.ModelChoiceField(Funding.objects.all().order_by('label'), required=False, label=_("Credit / Grant"),
                                      empty_label=_("All"))
+    component = ComponentChoiceField(Component.objects.select_related('project').order_by('project__name', 'name'),
+                                     required=False, label=_("Component"), empty_label=_("All"))
+    sector = forms.ChoiceField(required=False, label=_("Sector"))
+    subproject_type = forms.ChoiceField(required=False, label=_("Type of structure"))
+    designation = forms.ChoiceField(choices=DESIGNATIONS, required=False, label=_("Sub-projects / infrastructures"))
     year = forms.IntegerField(required=False, min_value=2000, max_value=2100, label=_("Year"))
     title = forms.CharField(required=False, label=_("Title (optional)"))
     format = forms.ChoiceField(choices=[('pdf', 'PDF'), ('docx', 'Word'), ('xlsx', 'Excel')], label=_("Format"))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['report_type'].choices = grouped_report_choices()
+        self.fields['sector'].choices = _reference_choices(SubprojectSector)
+        self.fields['subproject_type'].choices = _reference_choices(SubprojectType)
+        self.add_locality_fields()
         _with_form_control(self)
+
+    def clean(self):
+        data = super().clean()
+        data['locality'] = self.clean_locality()
+        return data
+
+    def parameters(self):
+        d = self.cleaned_data
+        return ReportParameters(report_type=d['report_type'], title=d['title'], project=d['project'], funding=d['funding'],
+                                year=d['year'], locality=d['locality'], sector=d['sector'] or '',
+                                subproject_type=d['subproject_type'] or '', designation=d['designation'] or '',
+                                component=d['component'])
+
+
+class GalleryForm(forms.Form):
+    """Photo album (Word / PDF). The locality can also be a CVD or a geographical unit (`cvd`, `unit`, `level`
+    parameters of the Gallery page, read with scope_from_params)."""
+    source = forms.ChoiceField(choices=[(ALL, _("All photos")), (WORKS, _("Infrastructures")),
+                                        (MEETINGS, _("Community meetings"))], label=_("Photos"), required=False)
+    project = forms.ModelChoiceField(Project.objects.all().order_by('name'), required=False, label=_("IDA project"),
+                                     empty_label=_("All"))
+    sector = forms.ChoiceField(required=False, label=_("Sector"))
+    subproject_type = forms.ChoiceField(required=False, label=_("Type of structure"))
+    designation = forms.ChoiceField(choices=DESIGNATIONS, required=False, label=_("Sub-projects / infrastructures"))
+    subproject = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    year = forms.IntegerField(required=False, min_value=2000, max_value=2100, label=_("Year"))
+    limit = forms.TypedChoiceField(choices=[(n, n) for n in LIMIT_CHOICES], coerce=int, initial=DEFAULT_LIMIT,
+                                   required=False, label=_("Maximum number of photos"))
+    title = forms.CharField(required=False, label=_("Title (optional)"))
+    format = forms.ChoiceField(choices=[('docx', 'Word'), ('pdf', 'PDF')], label=_("Format"))
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('auto_id', 'gallery_%s')  # same page as ReportForm: distinct HTML ids, same parameter names
+        super().__init__(*args, **kwargs)
+        self.fields['sector'].choices = _reference_choices(SubprojectSector)
+        self.fields['subproject_type'].choices = _reference_choices(SubprojectType)
+        _with_form_control(self)
+
+    def clean_subproject(self):
+        pk = self.cleaned_data.get('subproject')
+        if not pk:
+            return None
+        subproject = Subproject.objects.filter(pk=pk).first()
+        if subproject is None:
+            raise forms.ValidationError(gettext("The sub-project chosen no longer exists."))
+        return subproject
+
+    def parameters(self):
+        d = self.cleaned_data
+        return GalleryParameters(source=d['source'] or ALL, scope=scope_from_params(self.data), project=d['project'],
+                                 sector=d['sector'] or '', subproject_type=d['subproject_type'] or '',
+                                 designation=d['designation'] or '', subproject=d['subproject'], year=d['year'],
+                                 limit=d['limit'] or DEFAULT_LIMIT, title=d['title'])
 
 
 class ReportTemplateForm(forms.ModelForm):
@@ -84,24 +184,53 @@ class ReportTemplateForm(forms.ModelForm):
         return value
 
 
-@login_required
-def reports_home(request):
-    form = ReportForm(request.GET or None)
-    if request.GET and form.is_valid():
-        d = form.cleaned_data
-        parameters = ReportParameters(report_type=d['report_type'], title=d['title'], project=d['project'],
-                                      funding=d['funding'], year=d['year'])
-        content = RENDERERS[d['format']](parameters)
-        return _file_response(content, f"rapport_{d['report_type'].lower()}_{timezone.localdate():%Y%m%d}", d['format'])
+def _geo_selects(params):
+    """Region > ... > Village lists preset with the locality of the parameters (same as the Gallery page)."""
+    scope = scope_from_params({key: params.get(key) for key in GEO_KEYS})
+    return GalleryView().geo_selects(scope)
+
+
+def _render_home(request, form, gallery_form):
     manager = can_manage_templates(request.user)
+    groups = []
+    for code, label in ReportType.choices:
+        category = report_category(code)
+        if not groups or groups[-1]['category'] != category:
+            groups.append({'category': category, 'label': category.label, 'types': []})
+        groups[-1]['types'].append((code, label))
     return render(request, 'reports/reports.html', {
         'title': gettext("Reports"),
         'active_level1': 'reports',
         'breadcrumb': [{'url': '', 'title': gettext("Reports")}],
         'form': form,
-        'types': ReportType.choices,
+        'gallery_form': gallery_form,
+        'report_geo_selects': _geo_selects(form.data if form.is_bound else {}),
+        'gallery_geo_selects': _geo_selects(gallery_form.data if gallery_form.is_bound else {}),
+        'type_groups': groups,
+        'type_filters': {code: list(report_filters(code)) for code, _label in ReportType.choices},
         'templates': ReportTemplate.objects.prefetch_related('recipients') if manager else None,
     })
+
+
+@login_required
+def reports_home(request):
+    form = ReportForm(request.GET or None)
+    if request.GET and form.is_valid():
+        d = form.cleaned_data
+        content = RENDERERS[d['format']](form.parameters())
+        return _file_response(content, f"rapport_{d['report_type'].lower()}_{timezone.localdate():%Y%m%d}", d['format'])
+    return _render_home(request, form, GalleryForm(initial={'limit': DEFAULT_LIMIT}))
+
+
+@login_required
+def gallery_export(request):
+    """Photo album of the selection, in Word or PDF (also linked from the Gallery page with its filters)."""
+    form = GalleryForm(request.GET or None)
+    if request.GET and form.is_valid():
+        d = form.cleaned_data
+        content = GALLERY_RENDERERS[d['format']](form.parameters())
+        return _file_response(content, f"galerie_photos_{timezone.localdate():%Y%m%d}", d['format'])
+    return _render_home(request, ReportForm(), form)
 
 
 class TemplateManagerMixin(LoginRequiredMixin, UserPassesTestMixin):

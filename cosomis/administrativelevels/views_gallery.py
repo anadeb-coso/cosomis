@@ -3,6 +3,8 @@ for one locality (village, CVD, geographical unit, canton... region) or everywhe
 profile headers. Same presentation as the DCC web galleries (/administrative-levels/documents/ and /works/):
 type buttons, active filter chips, card grid with infinite scroll (htmx), viewer with previous / next."""
 import re
+import unicodedata
+from urllib.parse import quote, urlencode
 
 import requests
 from django.contrib.auth.decorators import login_required
@@ -10,6 +12,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy as _
 from django.views.generic import TemplateView
 
@@ -92,6 +95,12 @@ class GalleryView(PageMixin, LoginRequiredMixin, TemplateView):
             item['download_url'] = file_view_url(item['url'], download=True, name=item['name'])
 
         title = str(SOURCES[self.source])
+        # Word / PDF album of the photos of the page (same locality, project and source).
+        export = dict(scope.params if scope else {}, source=self.source)
+        if scope_projects.selected_id:
+            export['project'] = scope_projects.selected_id
+        context['export_urls'] = {fmt: f"{reverse('rapports:gallery')}?{urlencode(dict(export, format=fmt))}"
+                                  for fmt in ('docx', 'pdf')}
         context.update({
             'title': title, 'source': self.source, 'sources': [
                 {'key': key, 'label': label, 'active': key == self.source, 'url': gallery_url(key, scope)}
@@ -163,6 +172,15 @@ def gallery_children(request):
     return JsonResponse({'values': values})
 
 
+def _attachment_header(filename):
+    """`Content-Disposition: attachment` header with an ASCII fallback name and the UTF-8 name (RFC 6266),
+    without `django.utils.http.content_disposition_header`, which only exists from Django 4.2 (the server
+    runs Django 4.1)."""
+    ascii_name = unicodedata.normalize('NFKD', filename).encode('ascii', 'ignore').decode('ascii')
+    ascii_name = ascii_name.replace('\\', '').replace('"', '').strip() or 'fichier'
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+
+
 @login_required
 def gallery_file(request):
     """A file of the galleries: S3 files are opened directly; Kobo files are read with the API token; with
@@ -185,8 +203,7 @@ def gallery_file(request):
         ext = extension(url) or (upstream.headers.get('Content-Type', '').split('/')[-1].split(';')[0] if is_kobo else '')
         name = re.sub(r'[\\/:*?"<>|\r\n]+', ' ', request.GET.get('name') or 'fichier').strip()[:150] or 'fichier'
         filename = f"{name}.{ext}" if ext and not name.lower().endswith('.' + ext.lower()) else name
-        from django.utils.http import content_disposition_header
-        response['Content-Disposition'] = content_disposition_header(True, filename)
+        response['Content-Disposition'] = _attachment_header(filename)
     else:
         response['Cache-Control'] = 'private, max-age=86400'
     return response
