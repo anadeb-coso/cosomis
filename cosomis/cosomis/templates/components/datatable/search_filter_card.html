@@ -1,7 +1,8 @@
-{% load i18n %}
+{% load i18n wave_filters %}
 {% comment %}
 "Choose filters" card of a list page filter form: the database search, plus the
-"Show for all projects" checkbox when `show_all_projects` is set.
+"Show for all projects" checkbox when `show_all_projects` is set and the "Waves"
+list (wave parameter, process_manager.wave_filters) when `show_waves` is set.
 {% endcomment %}
 <div class="card dt-filter-card">
     <div class="card-header" id="headingFilters">
@@ -37,6 +38,14 @@
                                 <label class="form-check-label" for="id_include_all_projects">
                                     {% translate "Show for all projects" %} ({% for project in PROJECTS_NAMES %}{{ project }}{% if not forloop.last %}, {% endif %}{% endfor %})
                                 </label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if show_waves %}
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="id_wave">{% translate 'Waves' %}</label>
+                                {% wave_filter_select %}
                             </div>
                         </div>
                         {% endif %}

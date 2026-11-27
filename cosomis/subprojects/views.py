@@ -19,6 +19,7 @@ from cosomis.datatables import (
     DATATABLE_EXPORT_BUTTONS_OPTIONS, DatatableColumn, ServerSideDatatableMixin, get_filter_badges
 )
 from subprojects.models import Subproject, VulnerableGroup, SubprojectFile, Project, Component, SubprojectSector, SubprojectType
+from process_manager.wave_filters import filter_subprojects, wave_badge, wave_scope
 from django import forms
 from subprojects import functions as subprojects_functions
 from administrativelevels.libraries import download_file
@@ -167,20 +168,45 @@ class SubprojectsListView(PageMixin, LoginRequiredMixin, SubprojectDatatableRows
             DatatableColumn(_('Action'), switchable=False),
         ]
 
+    def include_all_projects(self):
+        return self.request.GET.get('include_all_projects', 0) in (1, '1')
+
+    def get_project_ids(self):
+        """Projet courant, ou tous les projets de l'arborescence avec « Afficher pour tous projets »."""
+        all_projects = self.request.session.get('tree_structure_projects_ids') or []
+        if self.include_all_projects() and len(all_projects) >= 2:
+            return list(all_projects)
+        return [self.request.session.get('project_id')]
+
+    def get_base_queryset(self):
+        """Sous-projets et infrastructures actifs des projets affichés et des vagues choisies."""
+        project_ids = self.get_project_ids()
+        subprojects = Subproject.objects.filter(
+            pk__in=Subproject.objects.filter(projects__in=project_ids).values('pk')).get_actifs()
+        return filter_subprojects(subprojects, wave_scope(self.request, project_ids=project_ids))
+
     def get_datatable_queryset(self):
-        subprojects = Subproject.objects.get_objects_by_general_filtre(self.request, None).filter(link_to_subproject=None)
+        subprojects = self.get_base_queryset().filter(link_to_subproject=None)
         search = self.request.GET.get("search", None)
         if search and search != "All":
             subprojects = subprojects.filter(get_subprojects_search_q(search)).distinct()
-        return subprojects.get_actifs().select_related(*SUBPROJECT_LOCATION_RELATED)
+        return subprojects.select_related(*SUBPROJECT_LOCATION_RELATED)
 
     def get_context_data(self, **kwargs):
         ctx = super(SubprojectsListView, self).get_context_data(**kwargs)
         ctx['hide_content_header'] = True
         ctx['search'] = self.request.GET.get("search", None)
+        ctx['include_all_projects_checked'] = self.request.GET.get('include_all_projects')
         ctx['filter_badges'] = [{'label': _('Search'), 'value': ctx['search']}] if ctx['search'] and ctx['search'] != "All" else []
+        if self.include_all_projects():
+            ctx['filter_badges'].append({
+                'label': _('Show for all projects'),
+                'value': ', '.join(str(name) for name in self.request.session.get('tree_structure_projects_names') or []),
+            })
+        if wave_badge(self.request):
+            ctx['filter_badges'].append(wave_badge(self.request))
         ctx['reset_url'] = reverse_lazy('subprojects:list')
-        all = Subproject.objects.get_objects_by_general_filtre(self.request, None).get_actifs()
+        all = self.get_base_queryset()
         # ctx['total'] = all.count()
         # ctx['total_without_link'] = all.filter(link_to_subproject=None, subproject_type_designation="Subproject").count()
         ctx['total_subproject'] = all.filter(subproject_type_designation="Subproject").count()
@@ -471,6 +497,9 @@ class InfrastructuresListView(PageMixin, LoginRequiredMixin, SubprojectDatatable
                 Q(canton__id__in=liste_villages)
             )
 
+        infrastructures = filter_subprojects(infrastructures, wave_scope(self.request, project_ids=(
+            all_projects if type(all_projects) is list and len(all_projects) >= 2 else [self.request.session.get('project_id')])))
+
         
         # ---------FILES count---------------
         infrastructures = infrastructures.annotate(
@@ -597,6 +626,8 @@ class InfrastructuresListView(PageMixin, LoginRequiredMixin, SubprojectDatatable
                 'label': _('Show for all projects'),
                 'value': ', '.join(str(name) for name in self.request.session.get('tree_structure_projects_names') or []),
             })
+        if wave_badge(self.request):
+            ctx['filter_badges'].append(wave_badge(self.request))
 
         return ctx
     

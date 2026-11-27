@@ -100,7 +100,8 @@
     {% block select2 %}
         <script type="text/javascript">
             $(document).ready(function () {
-                $("select").select2()
+                // `no-select2`: a plain list (its page listens to the native change event, which select2 doesn't send)
+                $("select").not(".no-select2").select2()
             });
         </script>
     {% endblock select2 %}

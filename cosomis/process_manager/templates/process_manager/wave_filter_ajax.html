@@ -1,0 +1,15 @@
+<script type="text/javascript">
+    // Filtre « Vagues » : les vagues choisies dans #id_wave partent avec chaque requête AJAX GET de la page (wave[]),
+    // lues côté serveur par get_objects_by_general_filtre (process_manager.wave_filters). Les blocs des tableaux de
+    // bord et de la carte, leurs onglets et leurs fenêtres de détail suivent ainsi le même filtre.
+    document.addEventListener("DOMContentLoaded", function () {
+        $.ajaxPrefilter(function (options) {
+            if ((options.type || "GET").toUpperCase() !== "GET" || options.crossDomain) { return; }
+            var waves = $("#id_wave").val();
+            if (!waves || !waves.length) { return; }
+            var already = /(^|[?&])wave(%5B%5D|\[\])?=/;
+            if (already.test(options.url) || already.test(options.data || "")) { return; }
+            options.data = (options.data ? options.data + "&" : "") + $.param({wave: waves});
+        });
+    });
+</script>

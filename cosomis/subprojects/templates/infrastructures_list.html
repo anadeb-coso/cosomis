@@ -1,5 +1,5 @@
 {% extends 'layouts/base.html' %}
-{% load static i18n custom_tags bootstrap4 %}
+{% load static i18n custom_tags bootstrap4 wave_filters %}
 
 {% block extracss %}
     {{ block.super }}
@@ -88,6 +88,12 @@
                                     </div>
                                 </div>
                                 {% endif %}
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label for="id_wave">{% translate 'Waves' %}</label>
+                                        {% wave_filter_select %}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div class="col-lg-3">

@@ -252,11 +252,13 @@ class CustomQuerySet(models.QuerySet):
     def get_adl_actifs(self, request, attrs, *args, **kwargs):
         if attrs:
             return self.filter(**attrs)
-        elif request and request.user and request.user.is_authenticated:
-            return self.filter(
+        from process_manager.wave_filters import filter_administrative_levels, wave_scope
+        queryset = self.filter()
+        if request and request.user and request.user.is_authenticated:
+            queryset = self.filter(
                 administrative_levels_projects__in=[request.session.get('project_id')]
             )
-        return self.filter()
+        return filter_administrative_levels(queryset, wave_scope(request))  # filtre « Vagues » (wave / wave[])
     
     def get_process_manager_actifs(self, request, attrs, *args, **kwargs):
         if attrs:

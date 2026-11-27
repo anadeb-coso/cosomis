@@ -9,7 +9,7 @@
 {% block content %}
 <div class="dt-list-page">
     <form method="get" class="dt-filter-form">
-        {% include 'components/datatable/search_filter_card.html' %}
+        {% include 'components/datatable/search_filter_card.html' with show_all_projects=True show_waves=True %}
     </form>
 
     {% include 'components/datatable/column_switches.html' %}

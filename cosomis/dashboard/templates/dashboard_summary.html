@@ -1,5 +1,5 @@
 {% extends 'layouts/base.html' %}
-{% load static i18n bootstrap4 custom_tags %}
+{% load static i18n bootstrap4 custom_tags wave_filters %}
 {% block extracss %}
     {{ block.super }}
     <link href="{% static 'AdminLTE/plugins/chart.js/Chart.css' %}" rel="stylesheet">
@@ -70,6 +70,10 @@
                 </div>
                 <div class="col-2">
                     {% bootstrap_field form_searcht.end_date show_label=False %}
+                </div>
+                <div class="col-3">
+                    {% wave_filter_select %}
+                    {% wave_filter_ajax %}
                 </div>
 
                 {% if PROJECTS_NAMES and PROJECTS_NAMES|length >= 2 %}

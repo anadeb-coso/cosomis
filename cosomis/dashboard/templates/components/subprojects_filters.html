@@ -1,9 +1,11 @@
-{% load i18n bootstrap4 %}
+{% load i18n bootstrap4 wave_filters %}
 {% comment %}
 Subproject filters of a dashboard (as on the summary dashboard): component,
 status, sector, type of structure, works type, dates and "show for all
-projects". See components/subprojects_filters_js.html.
+projects". See components/subprojects_filters_js.html. The "Waves" list is sent with
+every AJAX request of the page (wave_filter_ajax, process_manager.wave_filters).
 {% endcomment %}
+{% wave_filter_ajax %}
 <div class="row subprojects-filter">
     <div class="col-2">
         {% bootstrap_field form_suproject.components show_label=False %}
@@ -34,6 +36,9 @@ projects". See components/subprojects_filters_js.html.
     </div>
     <div class="col-2">
         {% bootstrap_field form_searcht.end_date show_label=False %}
+    </div>
+    <div class="col-3">
+        {% wave_filter_select %}
     </div>
 
     {% if PROJECTS_NAMES and PROJECTS_NAMES|length >= 2 %}

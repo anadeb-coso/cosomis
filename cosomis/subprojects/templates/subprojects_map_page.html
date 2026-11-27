@@ -1,5 +1,5 @@
 {% extends 'layouts/base.html' %}
-{% load static i18n bootstrap4 custom_tags %}
+{% load static i18n bootstrap4 custom_tags wave_filters %}
 {% block extracss %}
     <link href="{% static 'plugins/mapbox-gl-js/v2.6.1/mapbox-gl.css' %}" rel="stylesheet">
     <style>
@@ -93,6 +93,22 @@
                 <div class="col-1">
                     <a class="btn fs12 text-bold-family text-primary pull-right p-0" style="margin-top: 8px;"
                         data-toggle="modal" data-target="#map-legen">{% translate 'Legend' %}</a>
+                </div>
+                {% endif %}
+            </div>
+            <div class="row subprojects-map-view-filter">
+                <div class="col-3">
+                    {% wave_filter_select %}
+                    {% wave_filter_ajax %}
+                </div>
+                {% if user.is_authenticated and PROJECTS_NAMES and PROJECTS_NAMES|length >= 2 %}
+                <div class="col-6">
+                    <div class="form-check" style="margin-top: 7px !important;">
+                        <input class="form-check-input" type="checkbox" id="id_include_all_projects">
+                        <label class="form-check-label" for="id_include_all_projects">
+                            {% translate "Show for all projects" %} ({% for project in PROJECTS_NAMES %}{{ project }}{% if not forloop.last %}, {% endif %}{% endfor %})
+                        </label>
+                    </div>
                 </div>
                 {% endif %}
             </div>
@@ -357,7 +373,8 @@
                     id_subproject_types: $('#id_subproject_types').val(),
                     id_works_type_of_subproject: $('#id_works_type_of_subproject').val(),
                     id_subproject_step: $('#id_subproject_step').val(),
-                    type_field: type_field
+                    type_field: type_field,
+                    all_projects: $('#id_include_all_projects').prop('checked') ? {{ PROJECTS_IDS|default:"[]" }} : null
                 },
                 success: function (response) {
                     
@@ -399,7 +416,8 @@
         });
 
         $("#clear_all_filters").on("click", function () {
-            $('.subprojects-map-view-filter input').val('');
+            $('.subprojects-map-view-filter input').not('[type=checkbox]').val('');
+            $('#id_include_all_projects').prop('checked', false);
             $('.subprojects-map-view-filter select').val(null).trigger('change.select2');
             loadSubprojectsMapView("all");
         });

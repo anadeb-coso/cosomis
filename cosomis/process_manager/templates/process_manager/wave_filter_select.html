@@ -1,0 +1,17 @@
+{% load i18n %}
+<select name="{{ name }}" id="id_wave" class="form-control js-wave-filter {{ css_class }}" multiple
+        data-placeholder="{% translate 'Waves' %}">
+    {% for id, label in choices %}
+        <option value="{{ id }}" {% if id in selected %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+</select>
+<script type="text/javascript">
+    // jQuery est chargé en bas de page : on attend DOMContentLoaded. Une page qui a déjà passé toutes ses listes en
+    // select2 sans options est réinitialisée ici avec le texte d'invite.
+    document.addEventListener("DOMContentLoaded", function () {
+        var $wave = $("#id_wave");
+        if (!$.fn.select2) { return; }
+        if ($wave.hasClass("select2-hidden-accessible")) { $wave.select2("destroy"); }
+        $wave.select2({placeholder: $wave.data("placeholder"), allowClear: true, width: "100%"});
+    });
+</script>

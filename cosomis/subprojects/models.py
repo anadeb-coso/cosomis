@@ -2,7 +2,7 @@ from email.policy import default
 from django.db import models
 import locale
 from django.utils.translation import gettext_lazy as _
-from django.db.models.signals import post_save
+from django.db.models.signals import m2m_changed, post_save
 from typing import TypeVar, Any
 from django.db.models import Q, Prefetch
 from django.contrib.auth import get_user_model
@@ -44,15 +44,17 @@ class CustomQuerySet(models.QuerySet):
         return self.exclude(infrastructure_deleted=True)
 
     def get_objects_by_general_filtre(self, request, attrs, *args, **kwargs):
+        from process_manager.wave_filters import filter_subprojects, wave_scope
         if attrs:
             return self.filter(**attrs)
-        elif request and request.user and request.user.is_authenticated:
+        queryset = self.filter()
+        if request and request.user and request.user.is_authenticated:
             all_projects = request.GET.getlist('all_projects[]') or request.GET.getlist('all_projects') or request.POST.getlist('all_projects[]') or request.POST.getlist('all_projects')
-            return self.filter(projects__in=(
+            queryset = self.filter(projects__in=(
                     all_projects if type(all_projects) is list and len(all_projects) >= 2 else [request.session.get('project_id')]
                 )
             )
-        return self.filter()
+        return filter_subprojects(queryset, wave_scope(request))  # filtre « Vagues » (wave / wave[])
 
 
 # Create your models here.
@@ -1286,7 +1288,12 @@ def sync_project_cycles(instance):
                 common_cycle_adl_ids = []
                 
                 if cycle_administrative_levels:
-                    cycle_administrative_levels = set(get_cascade_villages_ids_by_administrative_level_id([o.id for o in cycle_administrative_levels]))
+                    # Niveaux du cycle EUX-MÊMES + leurs villages en cascade. La cascade seule ne renvoie que des
+                    # villages : régions, préfectures, communes et cantons disparaissaient du cycle à chaque
+                    # enregistrement du projet (FA2-COSO), et la page Diagnostics du DCC affichait 0.
+                    cycle_level_ids = [o.id for o in cycle_administrative_levels]
+                    cycle_administrative_levels = set(cycle_level_ids) | set(
+                        get_cascade_villages_ids_by_administrative_level_id(cycle_level_ids))
 
                     # Identifier les ID présents dans le cycle mais pas dans le projet
                     common_cycle_adl_ids = project_administrative_levels & cycle_administrative_levels
@@ -1309,3 +1316,26 @@ def sync_project_cycles(instance):
 
 post_save.connect(update_step, sender=Step)
 post_save.connect(create_or_update_project, sender=Project)
+
+
+def add_project_levels_to_single_cycle(sender, instance, action, reverse, pk_set, **kwargs):
+    """Niveaux AJOUTÉS à un projet qui n'a qu'un cycle : ajoutés aussi à ce cycle.
+
+    `sync_project_cycles` retire des cycles les niveaux enlevés du projet mais n'y ajoute pas les nouveaux : un
+    projet élargi à de nouvelles zones gardait un cycle partiel (FA2-COSO : 802 villages sur 1 601 dans son cycle),
+    et le DCC, qui ne compte que les villages du projet ET du cycle, n'avait aucune statistique pour ces zones.
+    Seuls les niveaux nouvellement ajoutés au projet sont repris : un niveau retiré volontairement du cycle (admin
+    des cycles) n'y revient pas. Projet à plusieurs cycles : rien (chaque cycle peut couvrir une zone différente)."""
+    if action != 'post_add' or not pk_set:
+        return
+    if reverse:   # niveau.administrative_levels_projects.add(projet…)
+        pairs = [(project_id, [instance.pk]) for project_id in pk_set]
+    else:         # projet.administrative_levels.add(niveaux…) / .set(...)
+        pairs = [(instance.pk, list(pk_set))]
+    for project_id, level_ids in pairs:
+        cycles = list(Cycle.objects.filter(project_id=project_id)[:2])
+        if len(cycles) == 1:
+            cycles[0].administrative_levels.add(*level_ids)
+
+
+m2m_changed.connect(add_project_levels_to_single_cycle, sender=Project.administrative_levels.through)

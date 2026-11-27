@@ -1,5 +1,5 @@
 {% extends 'layouts/base.html' %}
-{% load static i18n bootstrap4 custom_tags %}
+{% load static i18n bootstrap4 custom_tags wave_filters %}
 
 {% block content %}
     <div class="row">
@@ -40,6 +40,12 @@
                 </div>
                 <div class="col-3">
                     {% bootstrap_field form_suproject.subproject_step show_label=False %}
+                </div>
+            </div>
+            <div class="row subprojects-filter">
+                <div class="col-3">
+                    {% wave_filter_select %}
+                    {% wave_filter_ajax %}
                 </div>
             </div>
 
