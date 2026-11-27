@@ -1,7 +1,7 @@
 {% load i18n custom_tags %}
-{# Subprojects by sector and by site status (kits only, structures are counted with their kit). #}
+{# Sub-projects ("Subproject" rows) by sector and by site status; the cost of a sector adds up all its rows. #}
 <div class="lp-card">
-    <h2 class="lp-card-title"><i class="fas fa-chart-bar"></i>{% translate "Subprojects by sector" %}<span class="lp-count">{{ profile.summary.kits }}</span></h2>
+    <h2 class="lp-card-title"><i class="fas fa-chart-bar"></i>{% translate "Subprojects by sector" %}<span class="lp-count">{{ profile.summary.subprojects }}</span></h2>
     <div class="lp-card-body">
         {% for sector in profile.summary.by_sector %}
         <div class="lp-bar-row" title="{{ sector.cost|separate_with_space:'FCFA' }}">

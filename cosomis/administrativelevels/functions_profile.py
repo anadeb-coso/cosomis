@@ -112,6 +112,35 @@ def subprojects_queryset(project_ids, village_ids=(), canton_ids=(), cvd_ids=())
     return queryset
 
 
+def subproject_key(row):
+    """The sub-project a row belongs to: its rows (the "Subproject" row and its "Infrastructure" rows) share the
+    joint number, as grouped on the dashboard; without one, the sub-project linked to."""
+    if row.get('joint_subproject_number') is not None:
+        return ('joint', row['joint_subproject_number'])
+    if row['subproject_type_designation'] != SUBPROJECT and row.get('link_to_subproject_id'):
+        return ('id', row['link_to_subproject_id'])
+    return ('id', row['id'])
+
+
+def is_structure(row):
+    """An infrastructure (structure), as on the dashboard: a row with number_of_infrastructures = 1, the
+    sub-project's own row (its main structure) included."""
+    return row.get('number_of_infrastructures') == 1
+
+
+def one_row_per_subproject(rows):
+    """One row per sub-project, for the beneficiaries (an "Infrastructure" row repeats its sub-project's): the
+    sub-project's row, else the first of its rows."""
+    chosen = {}
+    for row in rows:
+        key = subproject_key(row)
+        current = chosen.get(key)
+        if current is None or (row['subproject_type_designation'] == SUBPROJECT
+                               and current['subproject_type_designation'] != SUBPROJECT):
+            chosen[key] = row
+    return list(chosen.values())
+
+
 def _beneficiaries(row):
     return sum(row.get(f) or 0 for f in ('direct_beneficiaries_men', 'direct_beneficiaries_women',
                                           'indirect_beneficiaries_men', 'indirect_beneficiaries_women'))
@@ -123,36 +152,41 @@ def subproject_rows(queryset):
         'estimated_cost', 'contract_amount_work_companies', 'current_status_of_the_site',
         'current_level_of_physical_realization_of_the_work_percent', 'location_subproject_realized_id',
         'location_subproject_realized__name', 'canton_id', 'cvd_id', 'link_to_subproject_id',
+        'number_of_infrastructures', 'joint_subproject_number',
         'direct_beneficiaries_men', 'direct_beneficiaries_women', 'indirect_beneficiaries_men', 'indirect_beneficiaries_women',
     ).order_by('subproject_sector', 'full_title_of_approved_subproject', 'id'))
 
 
 def subproject_summary(rows):
-    """Counts and amounts: kits ("Subproject") and structures ("Infrastructure") are counted apart;
-    amounts add up every row, as a kit's cost is its own plus its structures' (Subproject.get_estimated_cost)."""
+    """Counts and amounts, as on the dashboard: the sub-projects are the "Subproject" rows; the structures
+    are every row with number_of_infrastructures = 1 (a sub-project's row is also its main structure); amounts add
+    up every row (each row carries its own); the beneficiaries are counted once per sub-project (an
+    "Infrastructure" row repeats its sub-project's); the average progress is read on the structures."""
     from subprojects.models import SubprojectSector
     colors = SubprojectSector.color_map()
-    kits = [r for r in rows if r['subproject_type_designation'] == SUBPROJECT]
+    subprojects = [r for r in rows if r['subproject_type_designation'] == SUBPROJECT]
+    structures = [r for r in rows if is_structure(r)]
     estimated = sum(r['estimated_cost'] or 0 for r in rows)
     contract = sum(r['contract_amount_work_companies'] or 0 for r in rows)
-    progress = [r['current_level_of_physical_realization_of_the_work_percent'] for r in kits
+    progress = [r['current_level_of_physical_realization_of_the_work_percent'] for r in structures
                 if r['current_level_of_physical_realization_of_the_work_percent'] is not None]
 
     sectors = defaultdict(lambda: {'count': 0, 'cost': 0})
-    for r in kits:
+    for r in rows:
         sector = sectors[r['subproject_sector'] or '-']
-        sector['count'] += 1
+        sector['count'] += r['subproject_type_designation'] == SUBPROJECT
         sector['cost'] += r['estimated_cost'] or 0
     top = max((s['count'] for s in sectors.values()), default=0) or 1
     by_sector = [{'name': name, 'count': s['count'], 'cost': s['cost'], 'color': colors.get(name) or '#6c757d',
-                  'percent': round(s['count'] * 100 / len(kits), 1) if kits else 0, 'bar': round(s['count'] * 100 / top)}
-                 for name, s in sorted(sectors.items(), key=lambda item: (-item[1]['count'], item[0]))]
-    statuses = Counter(r['current_status_of_the_site'] or str(_("Not specified")) for r in kits)
-    by_status = [{'name': name, 'count': count, 'percent': round(count * 100 / len(kits)) if kits else 0}
+                  'percent': round(s['count'] * 100 / len(subprojects), 1) if subprojects else 0,
+                  'bar': round(s['count'] * 100 / top)}
+                 for name, s in sorted(sectors.items(), key=lambda item: (-item[1]['count'], item[0])) if s['count']]
+    statuses = Counter(r['current_status_of_the_site'] or str(_("Not specified")) for r in subprojects)
+    by_status = [{'name': name, 'count': count, 'percent': round(count * 100 / len(subprojects)) if subprojects else 0}
                  for name, count in statuses.most_common()]
     return {
-        'kits': len(kits), 'structures': len(rows) - len(kits), 'estimated': estimated, 'contract': contract,
-        'beneficiaries': sum(_beneficiaries(r) for r in kits),
+        'subprojects': len(subprojects), 'structures': len(structures), 'estimated': estimated, 'contract': contract,
+        'beneficiaries': sum(_beneficiaries(r) for r in one_row_per_subproject(rows)),
         'progress': round(sum(progress) / len(progress)) if progress else None,
         'by_sector': by_sector, 'by_status': by_status,
     }
@@ -189,7 +223,7 @@ def _common_kpis(summary, alloc, facilitators, villages_count=None, cvds_count=N
     if cvds_count is not None:
         kpis.append(_kpi('fa-users', _("CVD"), cvds_count))
     kpis += [
-        _kpi('fa-project-diagram', _("Subprojects"), summary['kits'],
+        _kpi('fa-project-diagram', _("Subprojects"), summary['subprojects'],
              hint=_("%(count)s structure(s)") % {'count': summary['structures']}, tone='indigo'),
         _kpi('fa-coins', _("Estimated cost"), summary['estimated'], tone='teal', money=True),
         _kpi('fa-file-signature', _("Contract amount"), summary['contract'], tone='orange', money=True),
@@ -207,8 +241,9 @@ def _common_kpis(summary, alloc, facilitators, villages_count=None, cvds_count=N
 
 
 def _subprojects_block(rows):
-    kits = [r for r in rows if r['subproject_type_designation'] == SUBPROJECT]
-    return {'rows': kits[:SUBPROJECT_LIST_LIMIT], 'total': len(kits), 'limited': len(kits) > SUBPROJECT_LIST_LIMIT}
+    subprojects = [r for r in rows if r['subproject_type_designation'] == SUBPROJECT]
+    return {'rows': subprojects[:SUBPROJECT_LIST_LIMIT], 'total': len(subprojects),
+            'limited': len(subprojects) > SUBPROJECT_LIST_LIMIT}
 
 
 def administrative_level_profile(level, project_ids):
@@ -263,7 +298,7 @@ def administrative_level_profile(level, project_ids):
     profile['kpis'] = _common_kpis(summary, alloc, fac, villages_count=len(villages), cvds_count=len(cvd_ids))
 
     # One line per direct sub-level
-    per_child = defaultdict(lambda: {'villages': 0, 'cvds': set(), 'kits': 0, 'structures': 0, 'estimated': 0,
+    per_child = defaultdict(lambda: {'villages': 0, 'cvds': set(), 'subprojects': 0, 'structures': 0, 'estimated': 0,
                                      'contract': 0, 'ac': set(), 'ft': set()})
     for village_id in villages:
         child = per_child[child_of.get(village_id)]
@@ -281,7 +316,9 @@ def administrative_level_profile(level, project_ids):
         if level.type == AdministrativeLevel.CANTON and child_id is None:
             continue
         child = per_child[child_id]
-        child['kits' if r['subproject_type_designation'] == SUBPROJECT else 'structures'] += 1
+        # A sub-project's row counts as a sub-project and as a structure (its main one), as on the dashboard.
+        child['subprojects'] += r['subproject_type_designation'] == SUBPROJECT
+        child['structures'] += is_structure(r)
         child['estimated'] += r['estimated_cost'] or 0
         child['contract'] += r['contract_amount_work_companies'] or 0
     for _label, people in fac['groups']:
@@ -297,7 +334,7 @@ def administrative_level_profile(level, project_ids):
             'url': reverse('administrativelevels:village_detail' if row['type'] == AdministrativeLevel.VILLAGE
                            else 'administrativelevels:detail', args=[child_id]),
             'area_status': area_status_badge(row['area_status']),
-            'villages': stats['villages'], 'cvds': len(stats['cvds']), 'kits': stats['kits'], 'structures': stats['structures'],
+            'villages': stats['villages'], 'cvds': len(stats['cvds']), 'subprojects': stats['subprojects'], 'structures': stats['structures'],
             'estimated': stats['estimated'], 'contract': stats['contract'], 'ac': len(stats['ac']), 'ft': len(stats['ft']),
             'gps': row['latitude'] is not None and row['longitude'] is not None,
             'cvd_id': row['cvd_id'],

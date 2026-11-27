@@ -1,5 +1,5 @@
 {% load i18n custom_tags %}
-{# Subprojects (kits) of the locality for the projects of the page, with a link to each one. #}
+{# Sub-projects ("Subproject" rows) of the locality for the projects of the page, with a link to each one. #}
 <div class="lp-card">
     <h2 class="lp-card-title"><i class="fas fa-project-diagram"></i>{% translate "Subprojects" %}<span class="lp-count">{{ profile.subprojects.total }}</span></h2>
     {% if profile.subprojects.rows %}
