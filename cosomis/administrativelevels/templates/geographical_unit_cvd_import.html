@@ -126,6 +126,17 @@
     </div>
     {% endif %}
 
+    {% if plan.moved_villages %}
+    <div class="card border-info mb-3">
+        <div class="card-header"><h5 class="mb-0 text-info"><i class="fas fa-info-circle"></i> {% translate 'Moved villages (points of attention)' %} ({{ plan.moved_villages|length }})</h5></div>
+        <div class="card-body table-scroll">
+            <ul class="mb-0">
+                {% for message in plan.moved_villages %}<li>{{ message }}</li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
     {% if plan.warnings or plan.emptied_cvds or plan.emptied_units %}
     <div class="card border-warning mb-3">
         <div class="card-header"><h5 class="mb-0 text-warning"><i class="fas fa-exclamation-circle"></i> {% translate 'Points to check' %}</h5></div>

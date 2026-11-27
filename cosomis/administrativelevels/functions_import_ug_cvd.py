@@ -191,6 +191,7 @@ class ImportPlan:
         self.units = []  # UnitGroup triées
         self.emptied_cvds = []  # CVD existants qui n'auront plus de village
         self.emptied_units = []  # UG existantes qui n'auront plus de village
+        self.moved_villages = []  # villages « déplacés » : changement de CVD et/ou d'UG (messages à vérifier)
 
     @property
     def valid_units(self):
@@ -368,6 +369,27 @@ def build_import_plan(rows):
     return plan
 
 
+def moved_village_message(entry, cvd, unit, same_cvd):
+    """Explique pourquoi un village est « déplacé » : son CVD et/ou son UG actuels diffèrent de ceux du fichier."""
+    current_cvd, current_unit = entry['current_cvd'], entry['current_unit']
+    values = {
+        'village': entry['village'].name,
+        'canton': unit.canton.name,
+        'cvd': cvd.name,
+        'number': unit.number,
+        'current_cvd': current_cvd.name if current_cvd else '—',
+        'current_number': current_unit.attributed_number_in_canton if current_unit else '—',
+    }
+    if same_cvd and not current_unit:
+        return _("Village « %(village)s » (%(canton)s) stays in the CVD « %(cvd)s » but has no geographical unit yet: "
+                 "it will be attached to GU %(number)s.") % values
+    if same_cvd:
+        return _("Village « %(village)s » (%(canton)s) stays in the CVD « %(cvd)s » but changes geographical unit: "
+                 "GU %(current_number)s → GU %(number)s.") % values
+    return _("Village « %(village)s » (%(canton)s) changes CVD: « %(current_cvd)s » (GU %(current_number)s) → "
+             "« %(cvd)s » (GU %(number)s).") % values
+
+
 def match_existing_records(plan):
     """Associe les UG et CVD du plan à ceux déjà en base, et repère les effets de bord (villages déplacés, CVD/UG
     existants qui se vident)."""
@@ -405,6 +427,8 @@ def match_existing_records(plan):
                 same_cvd = bool(cvd.existing and entry['current_cvd'] and entry['current_cvd'].id == cvd.existing.id)
                 same_unit = bool(unit.existing and entry['current_unit'] and entry['current_unit'].id == unit.existing.id)
                 entry['status'] = 'unchanged' if same_cvd and same_unit else ('moved' if entry['current_cvd'] or entry['current_unit'] else 'new')
+                if entry['status'] == 'moved':
+                    plan.moved_villages.append(moved_village_message(entry, cvd, unit, same_cvd))
             if cvd.existing:
                 others = AdministrativeLevel.objects.filter(cvd=cvd.existing).exclude(id__in=imported)
                 for village in others:
