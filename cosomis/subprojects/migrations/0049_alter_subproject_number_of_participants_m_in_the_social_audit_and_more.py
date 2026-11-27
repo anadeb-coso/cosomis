@@ -4,25 +4,47 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """Ces champs avaient été créés par erreur en DateField (0048). PostgreSQL ne sait pas convertir une date en
+    entier (`USING col::integer` échoue, même table vide) : les anciennes valeurs (des dates, sans sens pour un
+    nombre de participants) sont remplacées par NULL. Déjà appliquée sur les bases existantes : ne change que les
+    bases neuves."""
 
     dependencies = [
         ('subprojects', '0048_subproject_date_of_organization_of_the_social_audit_and_more'),
     ]
 
     operations = [
-        migrations.AlterField(
-            model_name='subproject',
-            name='number_of_participants_m_in_the_social_audit',
-            field=models.IntegerField(blank=True, null=True, verbose_name='Number of participants (M) in the social audit'),
+        migrations.RunSQL(
+            "ALTER TABLE subprojects_subproject ALTER COLUMN number_of_participants_m_in_the_social_audit TYPE integer USING NULL",
+            reverse_sql=migrations.RunSQL.noop,
+            state_operations=[
+                migrations.AlterField(
+                    model_name='subproject',
+                    name='number_of_participants_m_in_the_social_audit',
+                    field=models.IntegerField(blank=True, null=True, verbose_name='Number of participants (M) in the social audit'),
+                ),
+            ],
         ),
-        migrations.AlterField(
-            model_name='subproject',
-            name='number_of_participants_t_in_the_social_audit',
-            field=models.IntegerField(blank=True, null=True, verbose_name='Number of participants (T) in the social audit'),
+        migrations.RunSQL(
+            "ALTER TABLE subprojects_subproject ALTER COLUMN number_of_participants_t_in_the_social_audit TYPE integer USING NULL",
+            reverse_sql=migrations.RunSQL.noop,
+            state_operations=[
+                migrations.AlterField(
+                    model_name='subproject',
+                    name='number_of_participants_t_in_the_social_audit',
+                    field=models.IntegerField(blank=True, null=True, verbose_name='Number of participants (T) in the social audit'),
+                ),
+            ],
         ),
-        migrations.AlterField(
-            model_name='subproject',
-            name='number_of_participants_w_in_the_social_audit',
-            field=models.IntegerField(blank=True, null=True, verbose_name='Number of participants (W) in the social audit'),
+        migrations.RunSQL(
+            "ALTER TABLE subprojects_subproject ALTER COLUMN number_of_participants_w_in_the_social_audit TYPE integer USING NULL",
+            reverse_sql=migrations.RunSQL.noop,
+            state_operations=[
+                migrations.AlterField(
+                    model_name='subproject',
+                    name='number_of_participants_w_in_the_social_audit',
+                    field=models.IntegerField(blank=True, null=True, verbose_name='Number of participants (W) in the social audit'),
+                ),
+            ],
         ),
     ]

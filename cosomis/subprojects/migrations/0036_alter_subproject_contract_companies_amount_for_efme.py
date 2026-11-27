@@ -4,15 +4,25 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """Le champ avait été créé par erreur en DateField (0016). PostgreSQL ne sait pas convertir une date en nombre
+    (`USING col::double precision` échoue, même table vide) : les anciennes valeurs (des dates, sans sens pour un
+    montant) sont remplacées par NULL. Déjà appliquée sur les bases existantes : ne change que les bases neuves."""
 
     dependencies = [
         ('subprojects', '0035_subproject_has_fence_subproject_has_latrine_blocs_and_more'),
     ]
 
     operations = [
-        migrations.AlterField(
-            model_name='subproject',
-            name='contract_companies_amount_for_efme',
-            field=models.FloatField(blank=True, null=True, verbose_name='Contract amount Entreprises de fourniture de mobiliers et equipements (EFME)'),
+        migrations.RunSQL(
+            "ALTER TABLE subprojects_subproject ALTER COLUMN contract_companies_amount_for_efme "
+            "TYPE double precision USING NULL",
+            reverse_sql=migrations.RunSQL.noop,
+            state_operations=[
+                migrations.AlterField(
+                    model_name='subproject',
+                    name='contract_companies_amount_for_efme',
+                    field=models.FloatField(blank=True, null=True, verbose_name='Contract amount Entreprises de fourniture de mobiliers et equipements (EFME)'),
+                ),
+            ],
         ),
     ]
