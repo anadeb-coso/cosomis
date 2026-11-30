@@ -7476,3 +7476,15 @@ msgstr "Global (%)"
 #: .\process_manager\wave_filters.py
 msgid "Waves"
 msgstr "Vagues"
+
+#: dashboard/templates/components/dashboard_dates_check_js.html
+msgid "This date does not exist. Expected format: dd/mm/yyyy."
+msgstr "Cette date n'existe pas. Format attendu : jj/mm/aaaa."
+
+#: dashboard/templates/components/dashboard_dates_check_js.html
+msgid "The start date is after the end date."
+msgstr "La date de début est après la date de fin."
+
+#: dashboard/templates/components/dashboard_dates_check_js.html
+msgid "Correct the start or end date before searching."
+msgstr "Corrigez la date de début ou de fin avant de rechercher."

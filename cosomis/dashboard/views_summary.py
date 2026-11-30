@@ -52,7 +52,13 @@ def _rows_per_subproject(subprojects):
     these on a distinct queryset (joined to the subproject steps by the date
     filters), a distinct `subprojects` is first reduced to one row per subproject."""
     if subprojects.query.distinct:
-        return Subproject.objects.filter(pk__in=subprojects.values('pk'))
+        # Garde les annotations de statut (site_status, filter_dashboard_subprojects) lues par les comptages.
+        rows = Subproject.objects.filter(pk__in=subprojects.values('pk'))
+        annotations = {name: expr for name, expr in subprojects.query.annotations.items()
+                       if name in ('rank_at_date', 'site_status')}
+        for name, expr in annotations.items():
+            rows = rows.annotate(**{name: expr})
+        return rows
     return subprojects
 
 
@@ -296,8 +302,8 @@ class DashboardSubprojectsListView(DashboardSubprojectsMixin, AJAXRequestMixin, 
             total_without_link=Count('id', filter=Q(link_to_subproject=None, subproject_type_designation="Subproject")),
             total_subproject=Count('id', filter=Q(subproject_type_designation="Subproject")),
             total_infrastruture=Count('id', filter=Q(number_of_infrastructures=1, subproject_type_designation="Infrastructure")),
-            total_infrastruture_in_progress=Count('id', filter=Q(number_of_infrastructures=1, current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)),
-            total_infrastruture_completed=Count('id', filter=Q(number_of_infrastructures=1, current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)),
+            total_infrastruture_in_progress=Count('id', filter=Q(number_of_infrastructures=1, site_status__in=STRUCTURE_IN_PROGRESS_STATUS)),
+            total_infrastruture_completed=Count('id', filter=Q(number_of_infrastructures=1, site_status__in=STRUCTURE_COMPLETED_STATUS)),
         )
 
         ctx['total'] = totals['total']
@@ -339,10 +345,10 @@ class DashboardSubprojectsListView(DashboardSubprojectsMixin, AJAXRequestMixin, 
                         COUNT(*) FILTER (WHERE not_not_started = 0)
                     FROM (
                         SELECT
-                            SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) AS not_completed,
-                            SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_NOT_START_STATUS*2)})::int) AS not_not_started
-                        FROM subprojects_subproject
-                        WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE) AND id IN (SELECT sub.id FROM ({_sql}) AS sub)
+                            SUM((site_status NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) AS not_completed,
+                            SUM((site_status NOT IN {_sql_in(STRUCTURE_NOT_START_STATUS*2)})::int) AS not_not_started
+                        FROM ({_sql}) AS sub
+                        WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE)
                         GROUP BY joint_subproject_number
                     ) AS by_joint_number
                 """, _params)
@@ -404,7 +410,7 @@ class DashboardSubprojectsListView(DashboardSubprojectsMixin, AJAXRequestMixin, 
             completed_counts_dict = {}
             for entry in all_infrastructures.values('type_of_subproject').annotate(
                 total=Count('id'),
-                completed=Count('id', filter=Q(current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)),
+                completed=Count('id', filter=Q(site_status__in=STRUCTURE_COMPLETED_STATUS)),
             ):
                 counts_dict[entry['type_of_subproject']] = entry['total']
                 if entry['completed']:
@@ -463,10 +469,10 @@ class DashboardSubprojectsListView(DashboardSubprojectsMixin, AJAXRequestMixin, 
                 .annotate(
                     total_subprojects_selected=Count('id', filter=Q(subproject_type_designation="Subproject")),
                     total_structures_to_build=Count('id', filter=Q(number_of_infrastructures=1)),
-                    total_projects_launched=Count('id', filter=Q(number_of_infrastructures=1, current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)),
-                    total_works_completed=Count('id', filter=Q(number_of_infrastructures=1, current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)),
-                    total_provisionally_approved=Count('id', filter=Q(number_of_infrastructures=1, current_status_of_the_site__in=STRUCTURE_PROVISIONAL_ACCEPTANCE_STATUS)),
-                    total_finally_accepted=Count('id', filter=Q(number_of_infrastructures=1, current_status_of_the_site__in=STRUCTURE_FINAL_ACCEPTANCE_STATUS)),
+                    total_projects_launched=Count('id', filter=Q(number_of_infrastructures=1, site_status__in=STRUCTURE_IN_PROGRESS_STATUS)),
+                    total_works_completed=Count('id', filter=Q(number_of_infrastructures=1, site_status__in=STRUCTURE_COMPLETED_STATUS)),
+                    total_provisionally_approved=Count('id', filter=Q(number_of_infrastructures=1, site_status__in=STRUCTURE_PROVISIONAL_ACCEPTANCE_STATUS)),
+                    total_finally_accepted=Count('id', filter=Q(number_of_infrastructures=1, site_status__in=STRUCTURE_FINAL_ACCEPTANCE_STATUS)),
                 )
             ):
                 recap_by_sector[item['recap_sector']][item['type_of_subproject']] = item
@@ -480,11 +486,11 @@ class DashboardSubprojectsListView(DashboardSubprojectsMixin, AJAXRequestMixin, 
                         SELECT recap_sector, type_of_subproject, COUNT(*)
                         FROM (
                             SELECT UPPER(subproject_sector) AS recap_sector, type_of_subproject
-                            FROM subprojects_subproject
-                            WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE) AND id IN (SELECT sub.id FROM ({_sql}) AS sub)
+                            FROM ({_sql}) AS sub
+                            WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE)
                                 AND UPPER(subproject_sector) IN {_sql_in(recap_sectors)}
                             GROUP BY UPPER(subproject_sector), type_of_subproject, joint_subproject_number
-                            HAVING SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) = 0
+                            HAVING SUM((site_status NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) = 0
                         ) AS completed_subprojects
                         GROUP BY recap_sector, type_of_subproject
                     """, _params)
@@ -553,9 +559,9 @@ class DashboardSubprojectsListView(DashboardSubprojectsMixin, AJAXRequestMixin, 
             for item in _rows_per_subproject(all_infrastructures).values('subproject_sector', 'type_of_subproject').annotate(
                 identified=Count('id'),
                 identified_subprojects=Count('id', filter=Q(subproject_type_designation="Subproject")),
-                completed=Count('id', filter=Q(current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)),
-                in_progress=Count('id', filter=Q(current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)),
-                not_start=Count('id', filter=Q(current_status_of_the_site__in=STRUCTURE_NOT_START_STATUS)),
+                completed=Count('id', filter=Q(site_status__in=STRUCTURE_COMPLETED_STATUS)),
+                in_progress=Count('id', filter=Q(site_status__in=STRUCTURE_IN_PROGRESS_STATUS)),
+                not_start=Count('id', filter=Q(site_status__in=STRUCTURE_NOT_START_STATUS)),
             ):
                 by_sector_type[item['subproject_sector']][item['type_of_subproject']] = item
 
@@ -570,10 +576,10 @@ class DashboardSubprojectsListView(DashboardSubprojectsMixin, AJAXRequestMixin, 
                     FROM (
                         SELECT
                             subproject_sector,
-                            SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) AS not_completed,
-                            SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_NOT_START_STATUS*2)})::int) AS not_not_started
-                        FROM subprojects_subproject
-                        WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE) AND id IN (SELECT sub.id FROM ({_sql}) AS sub)
+                            SUM((site_status NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) AS not_completed,
+                            SUM((site_status NOT IN {_sql_in(STRUCTURE_NOT_START_STATUS*2)})::int) AS not_not_started
+                        FROM ({_sql}) AS sub
+                        WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE)
                         GROUP BY subproject_sector, joint_subproject_number
                     ) AS by_joint_number
                     GROUP BY subproject_sector
@@ -1232,10 +1238,10 @@ class SubprojectsDetailsModalView(DashboardSubprojectsMixin, AJAXRequestMixin,
                         # """, _params
                         f"""
                         SELECT MIN(id) AS id, joint_subproject_number
-                        FROM subprojects_subproject
-                        WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE) AND id IN (SELECT sub.id FROM ({_sql}) AS sub) 
+                        FROM ({_sql}) AS sub
+                        WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE) 
                         GROUP BY joint_subproject_number
-                        HAVING SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) = 0
+                        HAVING SUM((site_status NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) = 0
                         """, _params
                     )
                     # all_subprojects = all_subprojects.filter(subproject_type_designation="Subproject", current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)
@@ -1260,11 +1266,11 @@ class SubprojectsDetailsModalView(DashboardSubprojectsMixin, AJAXRequestMixin,
                         # """, _params
                         f"""
                            SELECT MIN(id) AS id, joint_subproject_number
-                            FROM subprojects_subproject
-                            WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE) AND id IN (SELECT sub.id FROM ({_sql}) AS sub) 
+                            FROM ({_sql}) AS sub
+                            WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE) 
                             GROUP BY joint_subproject_number
-                            HAVING SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_NOT_START_STATUS*2)})::int) > 0
-                                AND SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) > 0
+                            HAVING SUM((site_status NOT IN {_sql_in(STRUCTURE_NOT_START_STATUS*2)})::int) > 0
+                                AND SUM((site_status NOT IN {_sql_in(STRUCTURE_COMPLETED_STATUS)})::int) > 0
                         """, _params
                     )
                     # all_subprojects = all_subprojects.filter(subproject_type_designation="Subproject", current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)
@@ -1286,10 +1292,10 @@ class SubprojectsDetailsModalView(DashboardSubprojectsMixin, AJAXRequestMixin,
                         # """, _params
                         f"""
                         SELECT MIN(id) AS id, joint_subproject_number
-                        FROM subprojects_subproject
-                        WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE) AND id IN (SELECT sub.id FROM ({_sql}) AS sub)
+                        FROM ({_sql}) AS sub
+                        WHERE (infrastructure_deleted IS NULL OR infrastructure_deleted = FALSE)
                         GROUP BY joint_subproject_number
-                        HAVING SUM((current_status_of_the_site NOT IN {_sql_in(STRUCTURE_NOT_START_STATUS*2)})::int) = 0
+                        HAVING SUM((site_status NOT IN {_sql_in(STRUCTURE_NOT_START_STATUS*2)})::int) = 0
                         """, _params
                     )
                     # all_subprojects = all_subprojects.filter(subproject_type_designation="Subproject").exclude(current_status_of_the_site__in=(STRUCTURE_COMPLETED_STATUS+STRUCTURE_IN_PROGRESS_STATUS))
@@ -1300,26 +1306,26 @@ class SubprojectsDetailsModalView(DashboardSubprojectsMixin, AJAXRequestMixin,
                 list_name_search = _("Structures/infrastructures") #_("Structures/infrastructures without latrines and fences")
             elif list_type_search == 'infrastruture-completed':
                 list_name_search = _("Structures/infrastructures completed") #_("Structures/infrastructures completed (excluding latrines and fences)")
-                all_subprojects = all_subprojects.filter(current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)
+                all_subprojects = all_subprojects.filter(site_status__in=STRUCTURE_COMPLETED_STATUS)
             elif list_type_search == 'infrastruture-in-progress':
                 list_name_search = _("Structures/infrastructures in progress") #_("Structures/infrastructures in progress (excluding latrines and fences)")
-                all_subprojects = all_subprojects.filter(current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)
+                all_subprojects = all_subprojects.filter(site_status__in=STRUCTURE_IN_PROGRESS_STATUS)
             elif list_type_search == 'infrastruture-not-started':
                 list_name_search = _("Structures/infrastructures not start") #_("Structures/infrastructures not start (excluding latrines and fences)")
-                all_subprojects = all_subprojects.exclude(current_status_of_the_site__in=(STRUCTURE_COMPLETED_STATUS+STRUCTURE_IN_PROGRESS_STATUS))
+                all_subprojects = all_subprojects.exclude(site_status__in=(STRUCTURE_COMPLETED_STATUS+STRUCTURE_IN_PROGRESS_STATUS))
             
             elif 'infrastrutures-with-latrines-fences' in list_type_search:
                 if list_type_search == 'infrastrutures-with-latrines-fences':
                     list_name_search = _("Structures/infrastructures with latrines and fences")
                 elif list_type_search == 'infrastrutures-with-latrines-fences-completed':
                     list_name_search = _("Structures/infrastructures with latrines and fences completed")
-                    all_subprojects = all_subprojects.filter(current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)
+                    all_subprojects = all_subprojects.filter(site_status__in=STRUCTURE_COMPLETED_STATUS)
                 elif list_type_search == 'infrastrutures-with-latrines-fences-in-progress':
                     list_name_search = _("Structures/infrastructures with latrines and fences in progress")
-                    all_subprojects = all_subprojects.filter(current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)
+                    all_subprojects = all_subprojects.filter(site_status__in=STRUCTURE_IN_PROGRESS_STATUS)
                 elif list_type_search == 'infrastrutures-with-latrines-fences-not-started':
                     list_name_search = _("Structures/infrastructures with latrines and fences not start")
-                    all_subprojects = all_subprojects.exclude(current_status_of_the_site__in=(STRUCTURE_COMPLETED_STATUS+STRUCTURE_IN_PROGRESS_STATUS))
+                    all_subprojects = all_subprojects.exclude(site_status__in=(STRUCTURE_COMPLETED_STATUS+STRUCTURE_IN_PROGRESS_STATUS))
                 
                 context['total'] = all_subprojects.count()
                 # context['total_latrine_blocks'] = all_subprojects.filter(has_latrine_blocs=True).count()
@@ -1337,13 +1343,13 @@ class SubprojectsDetailsModalView(DashboardSubprojectsMixin, AJAXRequestMixin,
                     list_name_search = _("Latrines and fences")
                 elif list_type_search == 'latrines-and-fences-completed':
                     list_name_search = _("Latrines and fences completed")
-                    all_subprojects = all_subprojects.filter(current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)
+                    all_subprojects = all_subprojects.filter(site_status__in=STRUCTURE_COMPLETED_STATUS)
                 elif list_type_search == 'latrines-and-fences-in-progress':
                     list_name_search = _("Latrines and fences in progress")
-                    all_subprojects = all_subprojects.filter(current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)
+                    all_subprojects = all_subprojects.filter(site_status__in=STRUCTURE_IN_PROGRESS_STATUS)
                 elif list_type_search == 'latrines-and-fences-not-started':
                     list_name_search = _("Latrines and fences not start")
-                    all_subprojects = all_subprojects.exclude(current_status_of_the_site__in=(STRUCTURE_COMPLETED_STATUS+STRUCTURE_IN_PROGRESS_STATUS))
+                    all_subprojects = all_subprojects.exclude(site_status__in=(STRUCTURE_COMPLETED_STATUS+STRUCTURE_IN_PROGRESS_STATUS))
                 
                 
                 context['total'] = all_subprojects.count()

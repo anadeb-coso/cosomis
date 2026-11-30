@@ -662,7 +662,7 @@ class DashboardSubprojectsStepsAlreadyTrackListView(DashboardSubprojectsMixin, A
             count += 1
             
         # With the pk: one row per subproject even when the queryset is distinct.
-        statuses = [status for pk, status in all_subprojects.values_list('pk', 'current_status_of_the_site')]
+        statuses = [status for pk, status in all_subprojects.values_list('pk', 'site_status')]
         for current_status_of_the_site in statuses:
             if current_status_of_the_site in STRUCTURE_IN_PROGRESS_STATUS:
                 datas[_("Number")][1] = (1 if datas[_("Number")].get(1) == None else datas[_("Number")].get(1) + 1)

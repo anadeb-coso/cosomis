@@ -217,6 +217,7 @@
 
 {% block javascript %}
     {{ block.super }}
+    {% include 'components/dashboard_dates_check_js.html' %}
     
     <script src="{% static 'AdminLTE/plugins/chart.js/Chart.js' %}"></script>
     <script src="{% static 'js/csrfSafeMethodAjax.js' %}?v=2"></script>

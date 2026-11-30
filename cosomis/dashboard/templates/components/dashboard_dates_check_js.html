@@ -1,0 +1,80 @@
+{% load i18n %}
+{% comment %}
+Contrôle des dates de début et de fin des tableaux de bord (#id_start_date, #id_end_date, jj/mm/aaaa).
+
+Le serveur ignore une date illisible (dashboard.functions._parse_fr_date) : sans ce contrôle, « 31/06/2026 »
+donnait des chiffres sans filtre de date, sans rien dire. Ici :
+- un champ dont la date n'existe pas (ou est incomplète) est mis en rouge avec un message ;
+- une date de début après la date de fin est signalée de même ;
+- tant qu'une date est invalide, aucune requête du tableau de bord n'est envoyée (bouton Rechercher, onglets,
+  changement de filtre) : elles passent toutes par $.ajax, arrêté par le $.ajaxPrefilter ci-dessous.
+{% endcomment %}
+<script type="text/javascript">
+    (function () {
+        var MESSAGES = {
+            invalid: "{% translate 'This date does not exist. Expected format: dd/mm/yyyy.' %}",
+            order: "{% translate 'The start date is after the end date.' %}",
+            blocked: "{% translate 'Correct the start or end date before searching.' %}"
+        };
+
+        // Date réelle au format jj/mm/aaaa (31/06, 29/02 d'une année non bissextile... refusés), sinon null.
+        function parseFrDate(value) {
+            var match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((value || '').trim());
+            if (!match) { return null; }
+            var day = +match[1], month = +match[2], year = +match[3];
+            var date = new Date(year, month - 1, day);
+            if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) { return null; }
+            return date;
+        }
+
+        function setError($input, message) {
+            var $group = $input.closest('.input-group').length ? $input.closest('.input-group') : $input.parent();
+            $group.siblings('.dashboard-date-error').remove();
+            $input.toggleClass('is-invalid', !!message);
+            if (message) {
+                $('<div class="dashboard-date-error text-danger small mt-1"></div>').text(message).insertAfter($group);
+            }
+        }
+
+        // true si les deux dates sont vides ou valides (et dans l'ordre) ; marque les champs en erreur.
+        window.checkDashboardDates = function () {
+            var $start = $('#id_start_date'), $end = $('#id_end_date');
+            var ok = true, dates = {};
+            [[$start, 'start'], [$end, 'end']].forEach(function (pair) {
+                var $input = pair[0], value = ($input.val() || '').trim();
+                // Masque de saisie vide (« dd/mm/yyyy » ou « __/__/____ ») = pas de date.
+                if (!value || !/\d/.test(value)) { setError($input, null); return; }
+                dates[pair[1]] = parseFrDate(value);
+                setError($input, dates[pair[1]] ? null : MESSAGES.invalid);
+                ok = ok && !!dates[pair[1]];
+            });
+            if (ok && dates.start && dates.end && dates.start > dates.end) {
+                setError($end, MESSAGES.order);
+                ok = false;
+            }
+            return ok;
+        };
+
+        $(document).ready(function () {
+            $(document).on('change blur', '#id_start_date, #id_end_date', function () { checkDashboardDates(); });
+            $('#start_date, #end_date').on('change.datetimepicker', function () { checkDashboardDates(); });
+        });
+
+        // Requêtes des tableaux de bord portant une date : arrêtées tant qu'une date est invalide.
+        var warned = false;
+        $.ajaxPrefilter(function (options, originalOptions, jqXHR) {
+            var data = typeof options.data === 'string' ? options.data : '';
+            var url = options.url || '';
+            if (!/(^|[?&])(start_date|end_date)=/.test(data) && !/[?&](start_date|end_date)=/.test(url)) { return; }
+            if (!$('#id_start_date, #id_end_date').length || checkDashboardDates()) { warned = false; return; }
+            // Requête arrêtée avant d'être envoyée : ni succès ni erreur appelés, on cache les « chargement… ».
+            jqXHR.abort();
+            $('[id$="-spin"]').hide();
+            if (!warned) {  // un seul message pour les requêtes lancées ensemble (onglets)
+                warned = true;
+                alert(MESSAGES.blocked);
+                setTimeout(function () { warned = false; }, 1000);
+            }
+        });
+    })();
+</script>
