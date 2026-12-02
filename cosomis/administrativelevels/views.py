@@ -24,6 +24,7 @@ from usermanager.permissions import (
     )
 from administrativelevels import functions_cvd as cvd_functions
 from administrativelevels.functions_export_ug import get_geographical_units_under_file_excel_or_csv
+from administrativelevels.functions_export_scope import export_project_ids, export_wave_ids
 from administrativelevels.functions import (
     get_administrative_level_ids_descendants,
 )
@@ -316,27 +317,36 @@ class UploadCSVView(PageMixin, LoginRequiredMixin, AdminPermissionRequiredMixin,
 
 def get_export_administrative_level_ids(request):
     """Ids des niveaux administratifs à exporter (modal « Exporter le fichier ») : les niveaux choisis (`value_of_type`)
-    ET tous leurs descendants, du projet courant. Aucun niveau choisi : tous les niveaux du type choisi (`type`) et
-    leurs descendants, ou tout le projet si le type est « Tous »."""
-    project_id = request.session.get('project_id')
+    ET tous leurs descendants, des projets choisis (`export_projects`, à défaut le projet courant). Aucun niveau
+    choisi : tous les niveaux du type choisi (`type`) et leurs descendants, ou tous les niveaux des projets si le type
+    est « Tous ». Vagues choisies (`export_waves`) : seuls les niveaux qu'elles couvrent pour ces projets (et les
+    niveaux au-dessus). Voir administrativelevels.functions_export_scope."""
+    project_ids = export_project_ids(request)
     selected_ids = [int(v) for v in request.POST.getlist('value_of_type') if str(v).isdigit()]
     level_type = (request.POST.get('type') or 'All').strip().title()
     if level_type not in ('Region', 'Prefecture', 'Commune', 'Canton', 'Village'):
         level_type = 'All'
     if not selected_ids and level_type != 'All':
         levels = AdministrativeLevel.objects.filter(type=level_type)
-        if project_id:
-            levels = levels.filter(administrative_levels_projects__in=[project_id])
-        selected_ids = list(levels.values_list('id', flat=True))
+        if project_ids:
+            levels = levels.filter(administrative_levels_projects__in=project_ids)
+        selected_ids = list(levels.values_list('id', flat=True).distinct())
         if not selected_ids:
             return []
     if not selected_ids:
-        return list(set(get_administrative_level_ids_descendants(0, None, [], project_id)))
-    ids = set(selected_ids)
-    # Une seule passe (une requête par profondeur) pour tous les niveaux choisis.
-    children_map = administrativelevels_functions.get_administrative_level_children_map(selected_ids, project_id)
-    for selected_id in selected_ids:
-        ids.update(get_administrative_level_ids_descendants(selected_id, None, [], project_id, children_map=children_map))
+        ids = set(get_administrative_level_ids_descendants(0, None, [], project_ids))
+    else:
+        ids = set(selected_ids)
+        # Une seule passe (une requête par profondeur) pour tous les niveaux choisis.
+        children_map = administrativelevels_functions.get_administrative_level_children_map(selected_ids, project_ids)
+        for selected_id in selected_ids:
+            ids.update(get_administrative_level_ids_descendants(selected_id, None, [], project_ids,
+                                                                children_map=children_map))
+    wave_ids = export_wave_ids(request)
+    if wave_ids:
+        ids = set(filter_administrative_levels(AdministrativeLevel.objects.filter(id__in=ids),
+                                               wave_scope(wave_ids=wave_ids, project_ids=project_ids))
+                  .values_list('id', flat=True))
     return list(ids)
 
 
@@ -1817,7 +1827,7 @@ class DownloadGeographicalUnitsView(LoginRequiredMixin, View):
             file_path = get_geographical_units_under_file_excel_or_csv(
                 request.POST.get("file_type"), get_export_administrative_level_ids(request),
                 with_facilitators=request.POST.get("with_facilitators") in ("on", "1", "true"),
-                project_id=request.session.get("project_id"),
+                project_id=export_project_ids(request),
             )
         except Exception:
             messages.info(request, _("An error has occurred..."))

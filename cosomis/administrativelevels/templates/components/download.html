@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n export_scope %}
 
 <!-- Button modal -->
 <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#download-csv-file">
@@ -23,6 +23,8 @@
                     </button>
                 </div>
                 <div class="modal-body">
+
+                    {% export_scope_fields %}
 
                     <div class="form-group" id="type_content">
                         <label for="type">{% translate 'By Type' %}</label>

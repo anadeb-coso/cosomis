@@ -7488,3 +7488,15 @@ msgstr "La date de début est après la date de fin."
 #: dashboard/templates/components/dashboard_dates_check_js.html
 msgid "Correct the start or end date before searching."
 msgstr "Corrigez la date de début ou de fin avant de rechercher."
+
+#: administrativelevels/templates/components/export_scope_fields.html
+msgid "Current project"
+msgstr "Projet courant"
+
+#: administrativelevels/templates/components/export_scope_fields.html
+msgid "Leave empty to export the current project."
+msgstr "Laisser vide pour exporter le projet courant."
+
+#: administrativelevels/templates/components/export_scope_fields.html
+msgid "Only the levels covered by these waves for the chosen projects. Leave empty for no wave filter."
+msgstr "Seuls les niveaux couverts par ces vagues pour les projets choisis. Laisser vide pour ne pas filtrer par vague."

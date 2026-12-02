@@ -1,0 +1,33 @@
+{% load i18n %}
+<div class="form-group">
+    <label for="export_projects">{% translate 'Projects' %}</label>
+    <select class="form-control js-export-scope" id="export_projects" name="{{ projects_param }}" multiple
+            style="width: 100%;" data-placeholder="{% translate 'Current project' %}">
+        {% for project in projects %}
+            <option value="{{ project.pk }}" {% if project.pk == current_project_id %}selected{% endif %}>{{ project.name }}</option>
+        {% endfor %}
+    </select>
+    <small class="form-text text-muted">{% translate 'Leave empty to export the current project.' %}</small>
+</div>
+<div class="form-group">
+    <label for="export_waves">{% translate 'Waves' %}</label>
+    <select class="form-control js-export-scope" id="export_waves" name="{{ waves_param }}" multiple
+            style="width: 100%;" data-placeholder="{% translate 'All' %}">
+        {% for id, label in waves %}
+            <option value="{{ id }}">{{ label }}</option>
+        {% endfor %}
+    </select>
+    <small class="form-text text-muted">{% translate 'Only the levels covered by these waves for the chosen projects. Leave empty for no wave filter.' %}</small>
+</div>
+<script type="text/javascript">
+    // jQuery est chargé en bas de page : on attend DOMContentLoaded.
+    document.addEventListener("DOMContentLoaded", function () {
+        if (!$.fn.select2) { return; }
+        $(".js-export-scope").each(function () {
+            var $select = $(this);
+            if ($select.hasClass("select2-hidden-accessible")) { $select.select2("destroy"); }
+            $select.select2({width: "100%", dropdownParent: $("#download-csv-file"),
+                             placeholder: $select.data("placeholder"), allowClear: true});
+        });
+    });
+</script>

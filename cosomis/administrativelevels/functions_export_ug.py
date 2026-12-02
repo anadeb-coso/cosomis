@@ -77,7 +77,8 @@ def village_facilitators(village_ids, project_id):
 
     if project_id:
         assigns = (AssignAdministrativeLevelToFacilitator.objects
-                   .filter(administrative_level_id__in=village_ids, project_id=project_id, activated=True)
+                   .filter(administrative_level_id__in=village_ids, activated=True,
+                           project_id__in=project_id if isinstance(project_id, (list, tuple, set)) else [project_id])
                    .order_by('created_date', 'id').values_list('administrative_level_id', 'facilitator_id'))
         first_assign = {}
         for village_id, facilitator_id in assigns:
