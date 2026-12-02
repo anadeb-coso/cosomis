@@ -69,6 +69,21 @@ def _collect(obj):
     return collector
 
 
+def _field_updates(collector):
+    """[(champ, [lots d'instances])] des objets détachés (SET_NULL...), quelle que soit la version de Django :
+    - Django 4.2+ : field_updates = {(champ, valeur): [lots (querysets ou listes)]} ;
+    - Django 4.1 (serveur) : field_updates = {modèle: {(champ, valeur): {instances}}}.
+    Lire la forme 4.2 sous Django 4.1 levait un TypeError : erreur 500 sur les pages de suppression."""
+    updates = []
+    for key, value in collector.field_updates.items():
+        if isinstance(key, tuple):  # Django 4.2+
+            updates.append((key[0], value))
+        else:  # Django 4.1
+            for (field, _value), instances in value.items():
+                updates.append((field, [instances]))
+    return updates
+
+
 def deletion_preview(obj):
     """Tout ce que supprimer `obj` entraîne, pour la page de confirmation."""
     collector = _collect(obj)
@@ -86,7 +101,7 @@ def deletion_preview(obj):
         (links if model._meta.auto_created else deleted).append(entry)
 
     detached = []
-    for (field, _value), batches in collector.field_updates.items():
+    for field, batches in _field_updates(collector):
         instances = {i.pk: i for i in chain.from_iterable(batches)}
         if instances:
             detached.append({
