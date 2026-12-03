@@ -173,9 +173,10 @@ def scope_from_params(params):
 
 
 # -- Infrastructures (SubprojectFile) ------------------------------------------------------------------------------
-def works_files(scope, project_ids, search='', subproject_filters=None):
+def works_files(scope, project_ids, search='', subproject_filters=None, file_filters=None):
     """Files of the subprojects and structures of the scope (everywhere if None), newest first.
-    `subproject_filters`: extra lookups on the subprojects (sector, type of structure, designation, id...)."""
+    `subproject_filters`: extra lookups (or a Q) on the subprojects (sector, type of structure, designation, id...);
+    `file_filters`: extra lookups on the files (step...)."""
     from subprojects.models import Subproject, SubprojectFile
     if scope is not None:
         subprojects = subprojects_queryset(project_ids, list(scope.villages), scope.cantons, scope.cvd_ids)
@@ -183,10 +184,14 @@ def works_files(scope, project_ids, search='', subproject_filters=None):
         subprojects = Subproject.objects.exclude(infrastructure_deleted=True)
         if project_ids:
             subprojects = subprojects.filter(pk__in=Subproject.objects.filter(projects__in=project_ids).values('pk'))
-    if subproject_filters:
+    if isinstance(subproject_filters, Q):
+        subprojects = subprojects.filter(subproject_filters)
+    elif subproject_filters:
         subprojects = subprojects.filter(**subproject_filters)
     queryset = (SubprojectFile.objects.filter(subproject__in=subprojects.values('pk'))
                 .exclude(url__isnull=True).exclude(url='').exclude(url__startswith='file:'))
+    if file_filters:
+        queryset = queryset.filter(**file_filters)
     if search:
         queryset = queryset.filter(Q(name__icontains=search) | Q(subproject__full_title_of_approved_subproject__icontains=search)
                                    | Q(subproject_step__wording__icontains=search))
@@ -317,3 +322,56 @@ def preview_photos(scope, project_ids, limit=5, with_cycle=True):
             if index < len(group) and len(photos) < limit:
                 photos.append(group[index])
     return photos
+
+
+# -- Extra filters ("More filters" of the Gallery page, also applied to the Word / PDF album) ------------------------
+# Infrastructures: on the sub-projects (and the step of the file); investment cycle: phase > activity > task of the
+# DCC task. `params`: any mapping with .get() (request.GET, the album form data...).
+WORKS_FILTER_KEYS = ('sector', 'structure_type', 'works_type', 'component', 'designation', 'status', 'step')
+CYCLE_FILTER_KEYS = ('phase', 'activity', 'task')
+CYCLE_FILTER_FIELDS = (('phase', 'phase'), ('activity', 'activity'), ('task', 'context'))
+
+
+def _param(params, key):
+    return str(params.get(key) or '').strip()
+
+
+def works_filters(params):
+    """(Q on the sub-projects, lookups on the files) of the infrastructure filters of `params`."""
+    from cosomis.constants import STRUCTURE_COMPLETED_STATUS, STRUCTURE_IN_PROGRESS_STATUS
+    from reports.operational_reports import designation_q
+    from subprojects.models import Component
+    q, file_filters = Q(), {}
+    if _param(params, 'sector'):
+        q &= Q(subproject_sector_id=_param(params, 'sector'))
+    if _param(params, 'structure_type'):
+        q &= Q(type_of_subproject_id=_param(params, 'structure_type'))
+    if _param(params, 'works_type'):
+        q &= Q(works_type_id=_param(params, 'works_type'))
+    if _param(params, 'component').isdigit():
+        q &= Q(component_id__in=Component.expand_ids([int(_param(params, 'component'))]))
+    if _param(params, 'designation') in ('Subproject', 'Infrastructure'):
+        q &= designation_q(_param(params, 'designation'))
+    status = _param(params, 'status')
+    if status == 'completed':
+        q &= Q(current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)
+    elif status == 'in_progress':
+        q &= Q(current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)
+    elif status == 'not_started':
+        q &= ~Q(current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS + STRUCTURE_IN_PROGRESS_STATUS)
+    if _param(params, 'step'):
+        file_filters['subproject_step__wording'] = _param(params, 'step')
+    return q, file_filters
+
+
+def filter_cycle_files(files, params):
+    """Investment cycle files of the phase / activity / task of `params`."""
+    for key, field in CYCLE_FILTER_FIELDS:
+        if _param(params, key):
+            files = [f for f in files if f[field] == _param(params, key)]
+    return files
+
+
+def filter_params(params, keys):
+    """{key: value} of the filters of `keys` that are set (to pass them on to another page)."""
+    return {key: _param(params, key) for key in keys if _param(params, key)}

@@ -42,6 +42,9 @@ class GalleryParameters:
     limit: int = DEFAULT_LIMIT
     title: str = ''
     notes: list = field(default_factory=list)
+    # Extra filters of the Gallery page (administrativelevels.functions_gallery: works_type, component, status,
+    # step, phase, activity, task) and its search (q).
+    filters: dict = field(default_factory=dict)
 
     def criteria(self):
         items = [self.scope.label if self.scope is not None else _("All localities"),
@@ -56,14 +59,41 @@ class GalleryParameters:
             items.append(_("Sub-projects") if self.designation == 'Subproject' else _("Infrastructures"))
         if self.year:
             items.append(_("Year: {value}").format(value=self.year))
+        items += [f"{label} : {value}" for label, value in self.filter_labels()]
         return " · ".join(str(i) for i in items)
+
+    def filter_labels(self):
+        """[(label, value)] of the extra filters, for the criteria of the album."""
+        from subprojects.models import Component
+        labels = {'works_type': _("Works type"), 'component': _("Component"), 'status': _("Status"),
+                  'step': _("Step"), 'phase': _("Phase"), 'activity': _("Activity"), 'task': _("Task"),
+                  'q': _("Search")}
+        statuses = {'not_started': _("Not started"), 'in_progress': _("In progress"), 'completed': _("Completed")}
+        result = []
+        for key, label in labels.items():
+            value = self.filters.get(key)
+            if not value:
+                continue
+            if key == 'component':
+                value = Component.objects.filter(pk=value).values_list('name', flat=True).first() or value
+            elif key == 'status':
+                value = statuses.get(value, value)
+            elif key == 'q':
+                value = f"« {value} »"
+            result.append((label, value))
+        return result
 
     def display_title(self):
         return self.title or _("Photo gallery")
 
     @property
     def has_infrastructure_filters(self):
-        return bool(self.subproject or self.sector or self.subproject_type or self.designation)
+        return bool(self.subproject or self.sector or self.subproject_type or self.designation
+                    or any(self.filters.get(key) for key in ('works_type', 'component', 'status', 'step')))
+
+    @property
+    def has_cycle_filters(self):
+        return any(self.filters.get(key) for key in ('phase', 'activity', 'task'))
 
 
 # -- Photos ---------------------------------------------------------------------------------------------------------
@@ -90,7 +120,11 @@ def _works_photos(p):
         from subprojects.models import Subproject
         ids = Subproject.objects.filter(designation_q(p.designation)).values_list('pk', flat=True)
         filters['pk__in'] = [pk for pk in filters['pk__in'] if pk in set(ids)] if 'pk__in' in filters else list(ids)
-    photos = [f for f in works_files(p.scope, [p.project.pk] if p.project else [], subproject_filters=filters)
+    from django.db.models import Q
+    from administrativelevels.functions_gallery import works_filters
+    extra_q, file_filters = works_filters(p.filters)
+    photos = [f for f in works_files(p.scope, [p.project.pk] if p.project else [], p.filters.get('q') or '',
+                                     subproject_filters=Q(**filters) & extra_q, file_filters=file_filters)
               if f['kind'] == 'image']
     if p.year:
         photos = [f for f in photos if f['sort_date'] and f['sort_date'].year == p.year]
@@ -105,8 +139,12 @@ def _works_photos(p):
 
 
 def _meeting_photos(p):
-    from administrativelevels.functions_gallery import cycle_files
-    photos = [f for f in cycle_files(p.scope, _project_ids(p)) if f['kind'] == 'image']
+    from administrativelevels.functions_gallery import cycle_files, filter_cycle_files
+    photos = [f for f in filter_cycle_files(cycle_files(p.scope, _project_ids(p)), p.filters) if f['kind'] == 'image']
+    search = (p.filters.get('q') or '').lower()
+    if search:  # same search as the Gallery page
+        photos = [f for f in photos if search in ' '.join([f['name'], f['context'], f['place'], f['phase'],
+                                                            f['activity']]).lower()]
     if p.year:
         photos = [f for f in photos if str(f['sort_date']).startswith(str(p.year))]
     for f in photos:
@@ -120,8 +158,10 @@ def _meeting_photos(p):
 def collect(p):
     """Photos of the selection, in album order, limited to `p.limit` (the reason is added to `p.notes`)."""
     photos = []
-    if p.source in (ALL, WORKS):
+    if p.source in (ALL, WORKS) and not (p.source == ALL and p.has_cycle_filters):
         photos += _works_photos(p)
+    elif p.source == ALL:
+        p.notes.append(_("Infrastructure photos are left out: the filters chosen concern the investment cycle."))
     if p.source in (ALL, MEETINGS):
         if p.scope is None:
             p.notes.append(_("Community meeting photos are only included when a locality is chosen."))

@@ -10,6 +10,7 @@ import requests
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -17,7 +18,8 @@ from django.utils.translation import gettext, gettext_lazy as _
 from django.views.generic import TemplateView
 
 from administrativelevels.functions_gallery import (
-    CYCLE, DOCUMENT, KOBO_PREFIX, PHOTO, SOURCES, WORKS, cycle_files, display_url, extension, file_view_url,
+    CYCLE, CYCLE_FILTER_KEYS, DOCUMENT, KOBO_PREFIX, WORKS_FILTER_KEYS, filter_cycle_files, filter_params,
+    works_filters, PHOTO, SOURCES, WORKS, cycle_files, display_url, extension, file_view_url,
     gallery_url, is_allowed_url, preview_photos, raw_url, scope_from_params, works_files,
 )
 from administrativelevels.functions_profile import scope_project_ids
@@ -57,12 +59,21 @@ class GalleryView(PageMixin, LoginRequiredMixin, TemplateView):
             query[key] = value
         return f"{self.request.path}?{query.urlencode()}" if query else self.request.path
 
+    # -- Extra filters of the "More filters" window -------------------------------------------------------------
+    # Infrastructures: lookups on the sub-projects (and the step of the file); investment cycle: phase > activity >
+    # task of the DCC task, read on the files themselves (CouchDB documents).
+    def param(self, key):
+        return (self.request.GET.get(key) or '').strip()
+
     def files(self, scope, project_ids):
         search = (self.request.GET.get('q') or '').strip()
         if self.source == WORKS:
-            files = works_files(scope, project_ids, search)
+            q, file_filters = works_filters(self.request.GET)
+            files = works_files(scope, project_ids, search, subproject_filters=q, file_filters=file_filters)
         else:
             files = cycle_files(scope, project_ids)
+            self.cycle_all_files = files  # choices of the phase / activity / task lists
+            files = filter_cycle_files(files, self.request.GET)
             if search:
                 needle = search.lower()
                 files = [f for f in files if needle in ' '.join([f['name'], f['context'], f['place'], f['phase'],
@@ -73,6 +84,52 @@ class GalleryView(PageMixin, LoginRequiredMixin, TemplateView):
         elif kind == DOCUMENT:
             files = [f for f in files if f['kind'] != 'image']
         return files
+
+    def extra_filters(self):
+        """Lists of the "More filters" window: [{key, label, options [(value, label, parent)], selected}]. `parent`
+        (investment cycle) is the phase of an activity / the activity of a task, for the cascade of the lists."""
+        if hasattr(self, '_extra_filters'):  # read by the window and by the chips
+            return self._extra_filters
+        if self.source == WORKS:
+            from subprojects.models import (Component, SubprojectSector, SubprojectStep, SubprojectType,
+                                            WorksType)
+            names = lambda model: [(n, n, '') for n in model.objects.order_by('name').values_list('name', flat=True)]
+            filters = [
+                ('sector', _("Sector"), names(SubprojectSector)),
+                ('structure_type', _("Type of structure"), names(SubprojectType)),
+                ('works_type', _("Works type"), names(WorksType)),
+                ('component', _("Component"), [(str(pk), name, '') for pk, name in
+                                               Component.objects.order_by('name').values_list('pk', 'name')]),
+                ('designation', _("Sub-projects / infrastructures"),
+                 [('Subproject', _("Sub-projects"), ''), ('Infrastructure', _("Infrastructures"), '')]),
+                ('status', _("Status"), [('not_started', _("Not started"), ''), ('in_progress', _("In progress"), ''),
+                                         ('completed', _("Completed"), '')]),
+                ('step', _("Step"), [(w, w, '') for w in SubprojectStep.objects.order_by('ranking').values_list(
+                    'wording', flat=True).distinct() if w]),
+            ]
+        else:
+            files = getattr(self, 'cycle_all_files', [])
+            phases = sorted({f['phase'] for f in files if f['phase']})
+            activities = sorted({(f['activity'], f['phase']) for f in files if f['activity']})
+            tasks = sorted({(f['context'], f['activity']) for f in files if f['context']})
+            filters = [
+                ('phase', _("Phase"), [(v, v, '') for v in phases]),
+                ('activity', _("Activity"), [(v, v, parent) for v, parent in activities]),
+                ('task', _("Task"), [(v, v, parent) for v, parent in tasks]),
+            ]
+        result = []
+        for key, label, options in filters:
+            # An activity / a task can belong to several phases / activities: one option per value.
+            seen, unique = set(), []
+            for value, option_label, parent in options:
+                if value in seen:
+                    unique = [(v, l, p + '|' + parent if v == value else p) for v, l, p in unique]
+                    continue
+                seen.add(value)
+                unique.append((value, option_label, parent))
+            result.append({'key': key, 'label': label, 'options': unique, 'selected': self.param(key)})
+        self._extra_filters = result
+        return result
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -97,6 +154,11 @@ class GalleryView(PageMixin, LoginRequiredMixin, TemplateView):
         title = str(SOURCES[self.source])
         # Word / PDF album of the photos of the page (same locality, project and source).
         export = dict(scope.params if scope else {}, source=self.source)
+        # Extra filters of the window (the album reads the same names), and the search.
+        export.update(filter_params(self.request.GET, (WORKS_FILTER_KEYS if self.source == WORKS else CYCLE_FILTER_KEYS)
+                                    + ('q',)))
+        if export.get('structure_type'):
+            export['subproject_type'] = export.pop('structure_type')  # name of the album form field
         if scope_projects.selected_id:
             export['project'] = scope_projects.selected_id
         context['export_urls'] = {fmt: f"{reverse('rapports:gallery')}?{urlencode(dict(export, format=fmt))}"
@@ -111,6 +173,7 @@ class GalleryView(PageMixin, LoginRequiredMixin, TemplateView):
                            'Photo': self.url_without('type', type=PHOTO), 'Document': self.url_without('type', type=DOCUMENT)},
             'chips': self.chips(scope, scope_projects), 'geo_selects': self.geo_selects(scope),
             'search': self.request.GET.get('q') or '',
+            'extra_filters': self.extra_filters(),
             'breadcrumb': [{'url': '', 'title': gettext("Gallery")}, {'url': '', 'title': title}],
             **scope_projects.context(),
         })
@@ -126,6 +189,10 @@ class GalleryView(PageMixin, LoginRequiredMixin, TemplateView):
             chips.append({'label': f"{gettext('Project')} : {name}", 'remove_url': self.url_without('project')})
         if self.request.GET.get('q'):
             chips.append({'label': f"« {self.request.GET['q']} »", 'remove_url': self.url_without('q')})
+        for extra in self.extra_filters():
+            if extra['selected']:
+                value = next((str(l) for v, l, _p in extra['options'] if v == extra['selected']), extra['selected'])
+                chips.append({'label': f"{extra['label']} : {value}", 'remove_url': self.url_without(extra['key'])})
         return chips
 
     def geo_selects(self, scope):

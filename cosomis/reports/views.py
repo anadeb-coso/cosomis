@@ -14,7 +14,8 @@ from django.utils.translation import gettext, gettext_lazy as _
 from django.views import generic
 from django.views.decorators.http import require_POST
 
-from administrativelevels.functions_gallery import scope_from_params
+from administrativelevels.functions_gallery import CYCLE_FILTER_KEYS, filter_params, scope_from_params
+
 from administrativelevels.models import AdministrativeLevel
 from administrativelevels.views_gallery import GalleryView
 from financial.models.funding import Funding
@@ -54,6 +55,9 @@ def _with_form_control(form):
 
 
 GEO_KEYS = ('village', 'canton', 'commune', 'prefecture', 'region')  # finest first
+# Gallery filters the album form has no field for (sector and type of structure are form fields).
+ALBUM_EXTRA_FILTER_KEYS = ('works_type', 'component', 'status', 'step') + CYCLE_FILTER_KEYS + ('q',)
+
 DESIGNATIONS = [('', _("All")), ('Subproject', _("Sub-projects")), ('Infrastructure', _("Infrastructures"))]
 
 
@@ -158,7 +162,10 @@ class GalleryForm(forms.Form):
         return GalleryParameters(source=d['source'] or ALL, scope=scope_from_params(self.data), project=d['project'],
                                  sector=d['sector'] or '', subproject_type=d['subproject_type'] or '',
                                  designation=d['designation'] or '', subproject=d['subproject'], year=d['year'],
-                                 limit=d['limit'] or DEFAULT_LIMIT, title=d['title'])
+                                 limit=d['limit'] or DEFAULT_LIMIT, title=d['title'],
+                                 # Extra filters and search of the Gallery page ("More filters"), passed on by its
+                                 # Word / PDF buttons.
+                                 filters=filter_params(self.data, ALBUM_EXTRA_FILTER_KEYS))
 
 
 class ReportTemplateForm(forms.ModelForm):

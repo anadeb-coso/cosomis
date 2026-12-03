@@ -7508,3 +7508,7 @@ msgstr "Aucun résultat trouvé"
 #: administrativelevels/templates/gallery/gallery.html
 msgid "The phase, activity and task lists are filled once a locality is chosen."
 msgstr "Les listes des phases, activités et tâches se remplissent une fois une localité choisie."
+
+#: reports/gallery_export.py
+msgid "Infrastructure photos are left out: the filters chosen concern the investment cycle."
+msgstr "Les photos des infrastructures sont écartées : les filtres choisis concernent le cycle d'investissement."
