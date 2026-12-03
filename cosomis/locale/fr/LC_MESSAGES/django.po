@@ -7500,3 +7500,11 @@ msgstr "Laisser vide pour exporter le projet courant."
 #: administrativelevels/templates/components/export_scope_fields.html
 msgid "Only the levels covered by these waves for the chosen projects. Leave empty for no wave filter."
 msgstr "Seuls les niveaux couverts par ces vagues pour les projets choisis. Laisser vide pour ne pas filtrer par vague."
+
+#: administrativelevels/templates/gallery/gallery.html
+msgid "No results found"
+msgstr "Aucun résultat trouvé"
+
+#: administrativelevels/templates/gallery/gallery.html
+msgid "The phase, activity and task lists are filled once a locality is chosen."
+msgstr "Les listes des phases, activités et tâches se remplissent une fois une localité choisie."

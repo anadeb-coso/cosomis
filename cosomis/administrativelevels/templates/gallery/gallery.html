@@ -109,6 +109,18 @@
                             {% endfor %}
                         </div>
                         <div class="col-md-6">
+                            {% for extra in extra_filters %}
+                            <div class="form-group">
+                                <label for="id_{{ extra.key }}">{{ extra.label }}</label>
+                                <select class="form-control no-select2 js-extra-filter" name="{{ extra.key }}" id="id_{{ extra.key }}">
+                                    <option value="">{% translate 'All' %}</option>
+                                    {% for value, label, parent in extra.options %}<option value="{{ value }}" data-parent="{{ parent }}"{% if value == extra.selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            {% endfor %}
+                            {% if source == 'cycle' and needs_scope %}
+                            <small class="form-text text-muted mb-3">{% translate 'The phase, activity and task lists are filled once a locality is chosen.' %}</small>
+                            {% endif %}
                             {% if scope_projects|length > 1 %}
                             <div class="form-group">
                                 <label>{% translate 'Project' %}</label>
@@ -152,15 +164,53 @@
             $('#id_' + key).on('change', function () {
                 var value = this.value;
                 $('#id_keep_scope').prop('checked', false);
-                keys.slice(i + 1).forEach(function (k) { $('#id_' + k).empty().append(new Option('---', '')).prop('disabled', true); });
+                keys.slice(i + 1).forEach(function (k) { $('#id_' + k).empty().append(new Option('---', '')).prop('disabled', true).trigger('change.select2'); });
                 var $next = $('#id_' + keys[i + 1]);
                 if (!value || !$next.length) return;
                 $.getJSON(childrenUrl, {parent: value}).done(function (response) {
                     (response.values || []).forEach(function (v) { $next.append(new Option(v.name, v.id)); });
-                    $next.prop('disabled', false);
+                    $next.prop('disabled', false).trigger('change.select2');  // refresh the autocomplete display
                 });
             });
         });
+        /* Investment cycle: Phase > Activity > Task. An activity (a task) is offered only under the chosen phase
+           (activity); `data-parent` holds its phase(s) / activity(ies), separated by "|". */
+        var cascade = [['phase', 'activity'], ['activity', 'task']];
+        var allOptions = {};
+        ['activity', 'task'].forEach(function (key) { allOptions[key] = $('#id_' + key + ' option').clone(); });
+        function refreshChild(parentKey, childKey) {
+            var $parent = $('#id_' + parentKey), $child = $('#id_' + childKey);
+            if (!$parent.length || !$child.length) return;
+            var parentValue = $parent.val(), childValue = $child.val();
+            $child.empty().append(allOptions[childKey].filter(function () {
+                var parents = String($(this).data('parent') || '').split('|');
+                return !this.value || !parentValue || parents.indexOf(parentValue) !== -1;
+            }).clone());
+            $child.val($child.find('option').filter(function () { return this.value === childValue; }).length ? childValue : '');
+            $child.trigger('change');
+        }
+        cascade.forEach(function (pair) {
+            $('#id_' + pair[0]).on('change', function () { refreshChild(pair[0], pair[1]); });
+        });
+        cascade.forEach(function (pair) { refreshChild(pair[0], pair[1]); });
+
+        /* Autocomplete (select2) on the lists of the filter window. The lists keep the class `no-select2` so that the
+           page-wide initialisation (layouts/base.html) leaves them alone: here they get the modal as dropdownParent
+           (otherwise the search field of the dropdown cannot be typed in, the modal keeps the focus). select2 sends
+           the jQuery `change` event read above and follows the `disabled` changes of the cascade. */
+        if ($.fn.select2) {
+            $('#galleryFilterForm select').each(function () {
+                var $select = $(this), $empty = $select.find('option[value=""]');
+                if ($select.hasClass('select2-hidden-accessible')) { $select.select2('destroy'); }
+                $select.select2({
+                    width: '100%', dropdownParent: $('#attachmentFilterModal'),
+                    // The empty choice ("---", "All linked projects") stays the text shown when nothing is chosen.
+                    placeholder: $empty.length ? $empty.first().text() : '---', allowClear: $empty.length > 0,
+                    language: {noResults: function () { return "{% translate 'No results found' %}"; }}
+                });
+            });
+        }
+
         $('#galleryFilterForm').on('submit', function (e) {
             e.preventDefault();
             var fields = $(this).serializeArray().filter(function (f) { return f.value !== ''; });
