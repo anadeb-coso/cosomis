@@ -94,6 +94,28 @@ class DashboardTemplateView(PageMixin, LoginRequiredMixin, generic.TemplateView)
 
 class DashboardSubprojectsMixin(ModalListMixin):
 
+    def get_projects_ids(self):
+        """Projects of the dashboard: all the projects sent by "Show for all projects"
+        (all_projects[]), as Subproject.objects.get_objects_by_general_filtre(),
+        otherwise the current project. The administrative levels, waves and
+        allocations follow these projects, as the subprojects."""
+        if not hasattr(self, '_projects_ids'):
+            all_projects = [int(pk) for pk in self.request.GET.getlist('all_projects[]') if str(pk).isdigit()]
+            self._projects_ids = all_projects if len(all_projects) >= 2 else [self.request.session.get('project_id')]
+        return self._projects_ids
+
+    def wave_filter(self, field='wave_id'):
+        """Filter on the "Waves" chosen (wave[]) for the rows bound to a wave; {} when none is chosen."""
+        from process_manager.wave_filters import selected_wave_ids
+        wave_ids = selected_wave_ids(self.request)
+        return {f'{field}__in': wave_ids} if wave_ids else {}
+
+    def wave_covered_levels(self):
+        """Administrative levels covered by the chosen waves for the dashboard projects, or None."""
+        from process_manager.wave_filters import wave_scope
+        scope = wave_scope(self.request, project_ids=self.get_projects_ids())
+        return None if scope is None else scope.covered_levels()
+
     table_class_style = 'table-striped table-secondary table-bordered'
     table_thead_class_style = 'bg-primary'
 
@@ -142,6 +164,10 @@ class DashboardSubprojectsMixin(ModalListMixin):
 
         ctx['all_projects'] = self.request.GET.getlist('all_projects[]') if type(self.request.GET.getlist('all_projects[]')) is list and len(self.request.GET.getlist('all_projects[]')) >= 2 else []
 
+        # Waves of this block, sent again by its details modal (not the Waves list as it is at the click)
+        from process_manager.wave_filters import selected_wave_ids
+        ctx['wave_ids'] = selected_wave_ids(self.request)
+
         ctx['administrative_level_type'] = "All" if administrative_level_type in ("", "null", "undefined") else administrative_level_type
         
         return ctx
@@ -167,7 +193,7 @@ class DashboardSubprojectsMixin(ModalListMixin):
         # id_with_first_descendants = dict()
         for ald_id in ald_filter_ids:  # si vide, on met 0
             _ids, _ids_with_desc, _id_with_first_desces = get_administrative_level_ids_descendants_with_dict(
-                ald_id, administrative_level_type, [], {}, {}, request.session.get('project_id')
+                ald_id, administrative_level_type, [], {}, {}, self.get_projects_ids()
             )
             administrative_levels_ids.update(
                 _ids
@@ -176,7 +202,11 @@ class DashboardSubprojectsMixin(ModalListMixin):
             # id_with_first_descendants.update(**_id_with_first_desces)
 
         # --- Filtrage des AdministrativeLevels ---
-        adl_qs = AdministrativeLevel.objects.get_objects_by_general_filtre(request, None)
+        from process_manager.wave_filters import filter_administrative_levels, wave_scope
+        adl_qs = filter_administrative_levels(  # administrative levels of the projects, with the "Waves" filter
+            AdministrativeLevel.objects.filter(administrative_levels_projects__in=self.get_projects_ids()).distinct(),
+            wave_scope(request)
+        )
 
         if administrative_level_type == "All":
             administrative_levels = adl_qs.filter(type="Region").prefetch_related()
@@ -659,10 +689,12 @@ class DashboardFinancingListView(DashboardSubprojectsMixin, AJAXRequestMixin, Lo
         ids = (ctx['queryset_results']['ald_filter_ids'] + ctx['queryset_results']['administrative_levels_ids']).copy()
 
         # Filtrer les allocations pour le projet 1
-        allocations_filter = dict(project_id=self.request.session.get('project_id'), cvd=None, administrative_level__type="Canton")
+        allocations_filter = dict(project_id__in=self.get_projects_ids(), cvd=None, administrative_level__type="Canton")
         if ids:
             allocations_filter['administrative_level__id__in'] = ids
         allocations_project = AdministrativeLevelAllocation.objects.filter(**allocations_filter)
+        if self.wave_covered_levels() is not None:  # "Waves": the allocations of the cantons of the chosen waves
+            allocations_project = allocations_project.filter(administrative_level__in=self.wave_covered_levels())
 
         # Définir les composants de financement
         components_mapping = { _('Component 1.1'): 2, _('Component 1.2'): 3, _('Component 1.3'): 6 }
@@ -882,16 +914,19 @@ class DashboardFinancingListByCantonView(DashboardSubprojectsMixin, AJAXRequestM
         ids = (ctx['queryset_results']['ald_filter_ids'] + ctx['queryset_results']['administrative_levels_ids']).copy()
 
         # Filtrer les allocations pour le projet 1
-        allocations_filter = dict(project_id=self.request.session.get('project_id'), cvd=None, administrative_level__type="Canton")
+        allocations_filter = dict(project_id__in=self.get_projects_ids(), cvd=None, administrative_level__type="Canton")
         if ids:
             allocations_filter['administrative_level__id__in'] = ids
         allocations_project = AdministrativeLevelAllocation.objects.filter(**allocations_filter)
+        if self.wave_covered_levels() is not None:  # "Waves": the allocations of the cantons of the chosen waves
+            allocations_project = allocations_project.filter(administrative_level__in=self.wave_covered_levels())
 
         # Récupérer les cantons
-        lines = AdministrativeLevelWave.objects.filter(
-            administrative_level__id__in=ids
-        ).order_by("administrative_level__name") if ids else AdministrativeLevelWave.objects.all().order_by("administrative_level__name")
-        lines = list(lines)
+        lines = AdministrativeLevelWave.objects.filter(project_id__in=self.get_projects_ids(), **self.wave_filter())
+        if ids:
+            lines = lines.filter(administrative_level__id__in=ids)
+        # One line per canton, even when it is in several waves or projects
+        lines = list({line.administrative_level_id: line for line in lines.order_by("administrative_level__name")}.values())
         levels = AdministrativeLevel._base_manager.in_bulk({line.administrative_level_id for line in lines})
         admls = [levels.get(line.administrative_level_id) for line in lines]
 
@@ -901,7 +936,7 @@ class DashboardFinancingListByCantonView(DashboardSubprojectsMixin, AJAXRequestM
             id_with_descendants = ctx['queryset_results']['id_with_descendants']
             admls_descendants = [[adl.id] + (id_with_descendants.get(str(adl.id)) or []) for adl in admls]
         else:
-            project_id = self.request.session.get('project_id')
+            project_id = self.get_projects_ids()
             children_map = get_administrative_level_children_map({adl.id for adl in admls}, project_id)
             admls_descendants = [
                 get_administrative_level_ids_descendants(adl.id, None, [], project_id, children_map=children_map)

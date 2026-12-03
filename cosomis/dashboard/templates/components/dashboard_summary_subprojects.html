@@ -789,8 +789,12 @@
 
                     var elt = $(this).attr('href').replace('#', '');
                     
+                    // The waves of this block go in the URL ("wave=" alone when none): the Waves filter
+                    // (wave_filter_ajax) then leaves the request alone, even if the Waves list changed since.
+                    var waves_url = $(this).attr('data-href') + ($(this).attr('data-href').indexOf('?') < 0 ? '?' : '&')
+                        + ({{ wave_ids|safe }}.length ? $.param({wave: {{ wave_ids|safe }}}) : 'wave=');
                     loadPage(
-                        $(this).attr('data-href'), details_modal_objects, $(`#${elt}-spin`),
+                        waves_url, details_modal_objects, $(`#${elt}-spin`),
 
                         administrative_level_id={{ administrative_level_id|safe }},
                         administrative_level_type="{{ administrative_level_type }}",

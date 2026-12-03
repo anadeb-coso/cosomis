@@ -65,6 +65,40 @@ class DashboardAdministrativeLevelMixin(LoginRequiredMixin):
         functions.plain_summary_tables(*context.get('summary', {}).values())
         return super().render_to_response(context, **response_kwargs)
 
+    def get_projects_ids(self):
+        """Projects of the dashboard: all the projects sent by "Show for all
+        projects" (all_projects[]), as Subproject.objects.get_objects_by_general_filtre(),
+        otherwise the current project. Every tab filters its administrative
+        levels, waves, periods, allocations and assignments on these projects."""
+        if not hasattr(self, '_projects_ids'):
+            all_projects = [int(pk) for pk in self.request.GET.getlist('all_projects[]') if str(pk).isdigit()]
+            self._projects_ids = all_projects if len(all_projects) >= 2 else [self.request.session.get('project_id')]
+        return self._projects_ids
+
+    def adl_queryset(self):
+        """Administrative levels of the dashboard projects, with the "Waves" filter
+        (as AdministrativeLevel.objects.get_objects_by_general_filtre() for one project)."""
+        from process_manager.wave_filters import filter_administrative_levels, wave_scope
+        return filter_administrative_levels(
+            AdministrativeLevel.objects.filter(administrative_levels_projects__in=self.get_projects_ids()).distinct(),
+            wave_scope(self.request)
+        )
+
+    def wave_filter(self, field='wave_id'):
+        """Filter on the "Waves" chosen (wave[]) for the rows bound to a wave
+        (AdministrativeLevelWave, PeriodWave); {} when no wave is chosen."""
+        from process_manager.wave_filters import selected_wave_ids
+        wave_ids = selected_wave_ids(self.request)
+        return {f'{field}__in': wave_ids} if wave_ids else {}
+
+    def wave_covered_levels(self):
+        """Administrative levels covered by the chosen waves for the dashboard
+        projects (the levels of the waves and those under them), or None when no
+        wave is chosen."""
+        from process_manager.wave_filters import wave_scope
+        scope = wave_scope(self.request, project_ids=self.get_projects_ids())
+        return None if scope is None else scope.covered_levels()
+
     def get_filtered_subprojects(self):
         """The active subprojects of the project (of all the projects when "show
         for all projects" is checked) matching the subproject filters (status,
@@ -114,7 +148,7 @@ class DashboardAdministrativeLevelMixin(LoginRequiredMixin):
         administrative_levels_ids = set()
         for ald_id in ald_filter_ids:  # si vide, on met 0
             _ids, _ids_with_desc, _id_with_first_desc = get_administrative_level_ids_descendants_with_dict(
-                ald_id, administrative_level_type, [], {}, {}, self.request.session.get('project_id')
+                ald_id, administrative_level_type, [], {}, {}, self.get_projects_ids()
             )
             administrative_levels_ids.update(
                 _ids
@@ -123,10 +157,10 @@ class DashboardAdministrativeLevelMixin(LoginRequiredMixin):
             # id_with_first_descendants.update(**_id_with_first_desc)
             
         if not ald_filter_ids:
-            administrative_levels_ids = set(AdministrativeLevel.objects.filter(administrative_levels_projects__in=[self.request.session.get('project_id')]).values_list('id', flat=True))
+            administrative_levels_ids = set(AdministrativeLevel.objects.filter(administrative_levels_projects__in=self.get_projects_ids()).values_list('id', flat=True))
         
         # --- Filtrage des AdministrativeLevels ---
-        adl_qs = AdministrativeLevel.objects.get_objects_by_general_filtre(self.request, None)
+        adl_qs = self.adl_queryset()
 
         if administrative_level_type == "All":
             administrative_levels = adl_qs.filter(type="Region").prefetch_related()
@@ -191,7 +225,7 @@ class DashboardWaveListView(DashboardAdministrativeLevelMixin, AJAXRequestMixin,
         for parent_id, child_id in AdministrativeLevel.objects.filter(parent_id__in=all_cantons_ids).values_list('parent_id', 'id'):
             children_by_canton[parent_id].append(child_id)
         project_villages_ids = set(
-            AdministrativeLevel.objects.get_objects_by_general_filtre(self.request, None)
+            self.adl_queryset()
             .filter(parent_id__in=all_cantons_ids, type="Village")
             .values_list('id', flat=True)
         )
@@ -401,16 +435,19 @@ class DashboardWaveListView(DashboardAdministrativeLevelMixin, AJAXRequestMixin,
     def get_context_data(self, **kwargs):
         ctx = super(DashboardWaveListView, self).get_context_data(**kwargs)
         administrative_level_ids_descendants = set(ctx['queryset_results']['ald_filter_ids'] + list(ctx['queryset_results']['administrative_levels_ids'])).copy()
-        project_id = self.request.session.get('project_id')
+        project_id = self.get_projects_ids()
         all_administrative_levels_waves = AdministrativeLevelWave.objects.filter(
-            project_id=project_id,
+            project_id__in=self.get_projects_ids(),
             administrative_level__id__in=list(administrative_level_ids_descendants),
-            administrative_level__administrative_levels_projects__in=[project_id]
+            administrative_level__administrative_levels_projects__in=project_id,
+            **self.wave_filter()
         ).distinct()
         grouped = defaultdict(list)
 
+        # A level in the same wave of several projects ("Show for all projects") counts once in that wave.
         for alw in all_administrative_levels_waves.select_related("wave", "administrative_level").order_by('wave__number'):
-            grouped[alw.wave.number].append(alw.administrative_level)
+            if alw.administrative_level not in grouped[alw.wave.number]:
+                grouped[alw.wave.number].append(alw.administrative_level)
 
         ctx["summary"] = {
             "summary_administrative_level_waves": self.summary_administrative_level_waves(
@@ -473,8 +510,15 @@ class DashboardWaveTimesListView(DashboardAdministrativeLevelMixin, AJAXRequestM
                 header1.append(f'{_("Part")} {part}')
                 header2.append(label)
 
-        periods_project = PeriodWave.objects.filter(project_id=project_id).prefetch_related('wave')
-        periods_map = {(p.wave.number, p.part): p for p in periods_project}
+        # Several projects ("Show for all projects"): the earliest start and the
+        # latest end of the wave part over these projects.
+        periods_map = {}
+        for p in all_period_wave.select_related('wave'):
+            key = (p.wave.number, p.part)
+            if key in periods_map:
+                p.begin = min(p.begin, periods_map[key].begin)
+                p.end = max(p.end, periods_map[key].end)
+            periods_map[key] = p
 
         for idx, wave in enumerate(waves):
             datas[(_("Wave"), _("Wave"))][idx] = f'{_("Wave")} {wave}'
@@ -549,8 +593,8 @@ class DashboardWaveTimesListView(DashboardAdministrativeLevelMixin, AJAXRequestM
 
         ctx["summary"] = {
             "summary_administrative_level_waves_times": self.summary_administrative_level_waves_times(
-                PeriodWave.objects.filter(project_id=self.request.session.get('project_id')),
-                project_id=self.request.session.get('project_id')
+                PeriodWave.objects.filter(project_id__in=self.get_projects_ids(), **self.wave_filter()),
+                project_id=self.get_projects_ids()
             )
         }
 
@@ -596,8 +640,7 @@ class DashboardSummaryAdministrativeLevelNumberListView(
 
         # Récupérer tous les niveaux administratifs pertinents
         lines = (
-            AdministrativeLevel.objects
-            .get_objects_by_general_filtre(self.request, None)
+            self.adl_queryset()
             .filter(Q(parent__id__in=ald_filter_ids) if ald_filter_ids else Q(type="Region"))
             .select_related("parent")   # optimisation
         )
@@ -610,8 +653,11 @@ class DashboardSummaryAdministrativeLevelNumberListView(
         # Précharger toutes les assignations du projet
         assigns_qs = (
             AssignAdministrativeLevelToFacilitator.objects
-            .filter(project_id=project_id, activated=True)
+            .filter(project_id__in=self.get_projects_ids(), activated=True)
         )
+        covered = self.wave_covered_levels()
+        if covered is not None:  # "Waves": the assignments in the levels of the chosen waves
+            assigns_qs = assigns_qs.filter(administrative_level__in=covered)
 
         # Parent and type of every administrative level, to find in memory the
         # levels above an assignment (several queries per assignment and per
@@ -695,7 +741,7 @@ class DashboardSummaryAdministrativeLevelNumberListView(
             queryset_results["ald_filter_ids"].copy(),
             str(queryset_results["administrative_level_type_choice"]),
             queryset_results["id_with_descendants"].copy(),
-            self.request.session.get("project_id"),
+            self.get_projects_ids(),
         )
 
         ctx["summary"]["summary_administrative_level_children"].update(summary)
@@ -812,36 +858,41 @@ class DashboardSummaryAdministrativeLevelAllocationListView(DashboardAdministrat
             for _id in adl_ids:
                 # ids += ([_id] + get_administrative_level_ids_descendants(_id, None, [], self.request.session.get('project_id')))
                 ids += ([_id] + (id_with_descendants.get(str(_id)) or []))
-            lines = AdministrativeLevelWave.objects.filter(administrative_level__id__in=ids, project_id=self.request.session.get('project_id')).distinct()
+            lines = AdministrativeLevelWave.objects.filter(administrative_level__id__in=ids, project_id__in=self.get_projects_ids(), **self.wave_filter()).distinct()
         else:
-            lines = AdministrativeLevelWave.objects.filter(project_id=self.request.session.get('project_id')).distinct()
+            lines = AdministrativeLevelWave.objects.filter(project_id__in=self.get_projects_ids(), **self.wave_filter()).distinct()
         
         count = 0
         if ids:
             allocations_project = AdministrativeLevelAllocation.objects.filter(
-                project_id=project_id,
+                project_id__in=self.get_projects_ids(),
                 cvd=None,
                 administrative_level__id__in=ids
             )
+            if self.wave_covered_levels() is not None:
+                allocations_project = allocations_project.filter(administrative_level__in=self.wave_covered_levels())
             subprojects = self.get_filtered_subprojects().filter(
                 Q(location_subproject_realized__id__in=ids) | 
                 Q(canton__id__in=ids)
             )
         else:
             allocations_project = AdministrativeLevelAllocation.objects.filter(
-                project_id=project_id,
+                project_id__in=self.get_projects_ids(),
                 cvd=None
             )
+            if self.wave_covered_levels() is not None:  # "Waves": the allocations of the levels of the chosen waves
+                allocations_project = allocations_project.filter(administrative_level__in=self.wave_covered_levels())
             subprojects = self.get_filtered_subprojects()
             
         # Loaded once for every line (several queries per line and component before)
         components = list(components)
         components_ids = {component.id: set(component.self_and_descendant_ids) for component in components}
-        lines = list(lines)
+        # One line per level, even when it is in the waves of several projects ("Show for all projects").
+        lines = list({line.administrative_level_id: line for line in lines.order_by('-id')}.values())[::-1]
         levels = AdministrativeLevel._base_manager.in_bulk({line.administrative_level_id for line in lines})
         lines_levels = [levels.get(line.administrative_level_id) for line in lines]
         if not adl_ids:
-            children_map = get_administrative_level_children_map({adl.id for adl in lines_levels}, self.request.session.get('project_id'))
+            children_map = get_administrative_level_children_map({adl.id for adl in lines_levels}, self.get_projects_ids())
         allocations_by_level_component = {
             (adl_id, component.id): amount
             for component in components
@@ -856,7 +907,7 @@ class DashboardSummaryAdministrativeLevelAllocationListView(DashboardAdministrat
 
         for line, line_level in zip(lines, lines_levels):
             if not adl_ids:
-                _ids = ([line_level.id] + get_administrative_level_ids_descendants(line_level.id, None, [], self.request.session.get('project_id'), children_map=children_map))
+                _ids = ([line_level.id] + get_administrative_level_ids_descendants(line_level.id, None, [], self.get_projects_ids(), children_map=children_map))
             else:
                 _ids = ([line_level.id] + (id_with_descendants.get(str(line_level.id)) or []))
             _ids = set(_ids)
@@ -954,7 +1005,7 @@ class DashboardSummaryAdministrativeLevelAllocationListView(DashboardAdministrat
         ctx["summary"] = {}
     
         ctx["summary"]["summary_administrative_level_allocation"] = {}
-        for k, v in self.summary_administrative_level_allocation(ctx['queryset_results']['ald_filter_ids'].copy(), ctx['queryset_results']['id_with_descendants'].copy(), self.request.session.get('project_id')).items():
+        for k, v in self.summary_administrative_level_allocation(ctx['queryset_results']['ald_filter_ids'].copy(), ctx['queryset_results']['id_with_descendants'].copy(), self.get_projects_ids()).items():
             ctx["summary"]["summary_administrative_level_allocation"][k] = v
 
         ctx["queryset_results"]["administrative_level_type"] = None
@@ -989,15 +1040,17 @@ class DashboardSummaryCVDAllocationListView(DashboardAdministrativeLevelMixin, A
                 # ids += ([_id] + get_administrative_level_ids_descendants(_id, None, [], self.request.session.get('project_id')))
                 ids += ([_id] + (id_with_descendants.get(str(_id)) or []))
             lines = CVD.objects.filter(id__in=[
-                cvd_id for cvd_id in AdministrativeLevel.objects.get_objects_by_general_filtre(self.request, None).filter(id__in=ids).values_list('cvd_id', flat=True) if cvd_id
+                cvd_id for cvd_id in self.adl_queryset().filter(id__in=ids).values_list('cvd_id', flat=True) if cvd_id
             ])
         else:
             lines = CVD.objects.all()
+        from process_manager.wave_filters import filter_cvds, wave_scope
+        lines = filter_cvds(lines, wave_scope(self.request, project_ids=self.get_projects_ids()))  # "Waves"
         
         count = 0
         if ids:
             allocations_project = AdministrativeLevelAllocation.objects.filter(
-                project_id=project_id,
+                project_id__in=self.get_projects_ids(),
                 cvd__id__in=[obj.id for obj in lines],
                 administrative_level=None
             )
@@ -1007,9 +1060,11 @@ class DashboardSummaryCVDAllocationListView(DashboardAdministrativeLevelMixin, A
             )
         else:
             allocations_project = AdministrativeLevelAllocation.objects.filter(
-                project_id=project_id,
+                project_id__in=self.get_projects_ids(),
                 administrative_level=None
             )
+            if self.wave_covered_levels() is not None:
+                allocations_project = allocations_project.filter(cvd__in=lines)
             subprojects = self.get_filtered_subprojects()
 
         # Loaded once for every CVD (several queries per CVD and component before)
@@ -1146,7 +1201,7 @@ class DashboardSummaryCVDAllocationListView(DashboardAdministrativeLevelMixin, A
         ctx["summary"] = {}
     
         ctx["summary"]["summary_administrative_level_allocation_cvd"] = {}
-        for k, v in self.summary_cvd_allocation(ctx['queryset_results']['ald_filter_ids'].copy(), ctx['queryset_results']['id_with_descendants'].copy(), self.request.session.get('project_id')).items():
+        for k, v in self.summary_cvd_allocation(ctx['queryset_results']['ald_filter_ids'].copy(), ctx['queryset_results']['id_with_descendants'].copy(), self.get_projects_ids()).items():
             ctx["summary"]["summary_administrative_level_allocation_cvd"][k] = v
 
         ctx["queryset_results"]["administrative_level_type"] = None
@@ -1171,15 +1226,13 @@ class DashboardBeneficiaryVillagesListView(DashboardAdministrativeLevelMixin, AJ
     context_object_name = 'queryset_results'
     table_class_style = 'table-bordered'
 
-    def get_projects_ids(self):
-        # Same projects as Subproject.objects.get_objects_by_general_filtre()
-        all_projects = self.request.GET.getlist('all_projects[]')
-        return all_projects if len(all_projects) >= 2 else [self.request.session.get('project_id')]
 
     def get_villages(self, ald_filter_ids):
         villages = AdministrativeLevel.objects.filter(
             type=AdministrativeLevel.VILLAGE, administrative_levels_projects__in=self.get_projects_ids()
         )
+        from process_manager.wave_filters import filter_villages, wave_scope
+        villages = filter_villages(villages, wave_scope(self.request, project_ids=self.get_projects_ids()))  # "Waves"
         if ald_filter_ids:
             villages = villages.filter(
                 Q(id__in=ald_filter_ids) |

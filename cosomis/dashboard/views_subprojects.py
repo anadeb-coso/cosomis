@@ -136,7 +136,11 @@ class DashboardSubprojectsMixin:
 
         # --- Filtrage des AdministrativeLevels ---
         if isinstance(projects_ids, list):
-            adl_qs = AdministrativeLevel.objects.filter(administrative_levels_projects__in=projects_ids).distinct()
+            from process_manager.wave_filters import filter_administrative_levels, wave_scope
+            adl_qs = filter_administrative_levels(  # with the "Waves" filter, as for one project
+                AdministrativeLevel.objects.filter(administrative_levels_projects__in=projects_ids).distinct(),
+                wave_scope(request)
+            )
         else:
             adl_qs = AdministrativeLevel.objects.get_objects_by_general_filtre(request, None)
 
