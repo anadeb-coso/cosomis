@@ -20,13 +20,14 @@ from administrativelevels.models import AdministrativeLevel
 from administrativelevels.views_gallery import GalleryView
 from financial.models.funding import Funding
 from reports.financial_reports import (ReportParameters, ReportType, excel, grouped_report_choices, pdf, report_category,
-                                       report_filters)
+                                       report_filters, STATUSES)
 from reports.gallery_export import (ALL, DEFAULT_LIMIT, LIMIT_CHOICES, MEETINGS, WORKS, GalleryParameters,
                                     RENDERERS as GALLERY_RENDERERS)
 from reports.word_report import word
 from financial.models.report_template import ReportTemplate
 from reports.sending import send
 from subprojects.models import Component, Project, Subproject, SubprojectSector, SubprojectType
+from process_manager.models import Wave
 
 CONTENT_TYPES = {
     'pdf': 'application/pdf',
@@ -90,8 +91,11 @@ class ComponentChoiceField(forms.ModelChoiceField):
 
 class ReportForm(LocalityMixin, forms.Form):
     report_type = forms.ChoiceField(label=_("Report"))
-    project = forms.ModelChoiceField(Project.objects.all().order_by('name'), required=False, label=_("IDA project"),
-                                     empty_label=_("All"))
+    projects = forms.ModelMultipleChoiceField(Project.objects.all().order_by('name'), required=False,
+                                              label=_("IDA projects"), help_text=_("None chosen: every project."))
+    include_children = forms.BooleanField(required=False, label=_("Include the child projects"))
+    waves = forms.ModelMultipleChoiceField(Wave.objects.all().order_by('number'), required=False, label=_("Waves"))
+    status = forms.ChoiceField(required=False, label=_("Status of the structures"))
     funding = forms.ModelChoiceField(Funding.objects.all().order_by('label'), required=False, label=_("Credit / Grant"),
                                      empty_label=_("All"))
     component = ComponentChoiceField(Component.objects.select_related('project').order_by('project__name', 'name'),
@@ -106,10 +110,12 @@ class ReportForm(LocalityMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['report_type'].choices = grouped_report_choices()
+        self.fields['status'].choices = [('', gettext("All"))] + [(code, label) for code, label in STATUSES.items()]
         self.fields['sector'].choices = _reference_choices(SubprojectSector)
         self.fields['subproject_type'].choices = _reference_choices(SubprojectType)
         self.add_locality_fields()
         _with_form_control(self)
+        self.fields['include_children'].widget.attrs['class'] = 'form-check-input'
 
     def clean(self):
         data = super().clean()
@@ -118,10 +124,11 @@ class ReportForm(LocalityMixin, forms.Form):
 
     def parameters(self):
         d = self.cleaned_data
-        return ReportParameters(report_type=d['report_type'], title=d['title'], project=d['project'], funding=d['funding'],
-                                year=d['year'], locality=d['locality'], sector=d['sector'] or '',
+        return ReportParameters(report_type=d['report_type'], title=d['title'], projects=list(d['projects']),
+                                include_children=d['include_children'], funding=d['funding'], year=d['year'],
+                                locality=d['locality'], sector=d['sector'] or '',
                                 subproject_type=d['subproject_type'] or '', designation=d['designation'] or '',
-                                component=d['component'])
+                                component=d['component'], waves=list(d['waves']), status=d['status'] or '')
 
 
 class GalleryForm(forms.Form):

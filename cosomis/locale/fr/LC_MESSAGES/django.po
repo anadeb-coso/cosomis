@@ -7512,3 +7512,205 @@ msgstr "Les listes des phases, activités et tâches se remplissent une fois une
 #: reports/gallery_export.py
 msgid "Infrastructure photos are left out: the filters chosen concern the investment cycle."
 msgstr "Les photos des infrastructures sont écartées : les filtres choisis concernent le cycle d'investissement."
+
+msgid "Management and settings"
+msgstr "Gestion et paramétrage"
+
+msgid "Other settings"
+msgstr "Autres paramètres"
+
+msgid "Structures and subprojects"
+msgstr "Ouvrages et sous-projets"
+
+msgid "Projects and investment cycle"
+msgstr "Projets et cycle d'investissement"
+
+msgid "Finance"
+msgstr "Finances"
+
+msgid "IDA projects"
+msgstr "Projets IDA"
+
+msgid "Projects, sub-projects and financiers"
+msgstr "Projets, sous-projets et bailleurs"
+
+msgid "Components and sub-components"
+msgstr "Composantes et sous-composantes"
+
+msgid "IDA credits and grants"
+msgstr "Crédits et dons IDA"
+
+msgid "Accounts of the actors"
+msgstr "Comptes des acteurs"
+
+msgid "Reports sent automatically"
+msgstr "Rapports envoyés automatiquement"
+
+msgid "Own screen"
+msgstr "Écran dédié"
+
+msgid "Actions"
+msgstr "Actions"
+
+msgid "Clear"
+msgstr "Effacer"
+
+msgid "Change history"
+msgstr "Historique des modifications"
+
+msgid "No item."
+msgstr "Aucun élément."
+
+#, python-format
+msgid "%(count)s item(s)"
+msgstr "%(count)s élément(s)"
+
+#, python-format
+msgid "(limited to the first %(count)s)"
+msgstr "(limité aux %(count)s premiers)"
+
+#, python-format
+msgid "COSO MIS — %(title)s — printed on %(date)s"
+msgstr "SIG COSO — %(title)s — édité le %(date)s"
+
+#, python-format
+msgid "Page %(page)s"
+msgstr "Page %(page)s"
+
+#, python-format
+msgid "%(title)s created: %(object)s"
+msgstr "%(title)s créé(e) : %(object)s"
+
+#, python-format
+msgid "%(title)s saved: %(object)s"
+msgstr "%(title)s enregistré(e) : %(object)s"
+
+msgid "The record could not be saved: a value is already used or still referenced elsewhere."
+msgstr "L'enregistrement est impossible : une valeur est déjà utilisée ou encore référencée ailleurs."
+
+#, python-format
+msgid "New: %(title)s"
+msgstr "Nouveau : %(title)s"
+
+#, python-format
+msgid "Update: %(title)s"
+msgstr "Modifier : %(title)s"
+
+msgid "Save and add another"
+msgstr "Enregistrer et en ajouter un autre"
+
+#, python-format
+msgid "Used by %(count)s record(s): it can't be renamed. Create a new value instead."
+msgstr "Utilisé par %(count)s enregistrement(s) : il ne peut pas être renommé. Créez plutôt une nouvelle valeur."
+
+msgid "Confirm the deletion"
+msgstr "Confirmer la suppression"
+
+#, python-format
+msgid "Delete “%(object)s” (%(title)s)?"
+msgstr "Supprimer « %(object)s » (%(title)s) ?"
+
+msgid "Deletion impossible: this item is still used by:"
+msgstr "Suppression impossible : cet élément est encore utilisé par :"
+
+#, python-format
+msgid "Deletion impossible: “%(object)s” is still used."
+msgstr "Suppression impossible : « %(object)s » est encore utilisé."
+
+#, python-format
+msgid "Deleted: %(object)s"
+msgstr "Supprimé : %(object)s"
+
+msgid "The item will be removed from the lists; its history is kept."
+msgstr "L'élément sera retiré des listes ; son historique est conservé."
+
+msgid "This deletion is permanent."
+msgstr "Cette suppression est définitive."
+
+msgid "Also deleted:"
+msgstr "Seront également supprimés :"
+
+#, python-format
+msgid "History: %(object)s"
+msgstr "Historique : %(object)s"
+
+msgid "System / data import"
+msgstr "Système / reprise de données"
+
+msgid "Creation"
+msgstr "Création"
+
+msgid "Deletion"
+msgstr "Suppression"
+
+msgid "Field"
+msgstr "Champ"
+
+msgid "Before"
+msgstr "Avant"
+
+msgid "After"
+msgstr "Après"
+
+msgid "No change recorded."
+msgstr "Aucune modification enregistrée."
+
+#, python-format
+msgid "%(counter)s item"
+msgid_plural "%(counter)s items"
+msgstr[0] "%(counter)s élément"
+msgstr[1] "%(counter)s éléments"
+
+msgid "Name in French"
+msgstr "Nom en français"
+
+msgid "Steps"
+msgstr "Étapes"
+
+msgid "Next steps"
+msgstr "Étapes suivantes"
+
+msgid "Cycle"
+msgstr "Cycle"
+
+msgid "Display order"
+msgstr "Ordre d'affichage"
+
+msgid "Wave period"
+msgstr "Période de vague"
+
+msgid "Wave periods"
+msgstr "Périodes des vagues"
+
+msgid "Canton of a wave"
+msgstr "Canton d'une vague"
+
+msgid "Cantons of the waves"
+msgstr "Cantons des vagues"
+
+msgid "Photos and coordinates of the structures, including component 1.2"
+msgstr "Situation des photos et coordonnées des ouvrages incluant 1.2"
+
+msgid "Projects: {value}"
+msgstr "Projets : {value}"
+
+msgid "(with their child projects)"
+msgstr "(avec leurs projets fils)"
+
+msgid "Waves: {value}"
+msgstr "Vagues : {value}"
+
+msgid "Status: {value}"
+msgstr "Statut : {value}"
+
+msgid "None chosen: every project."
+msgstr "Aucun choisi : tous les projets."
+
+msgid "Include the child projects"
+msgstr "Inclure les projets fils"
+
+msgid "Status of the structures"
+msgstr "Statut des ouvrages"
+
+msgid "e.g. COSO with FA-COSO and FA2-COSO"
+msgstr "ex. COSO avec FA-COSO et FA2-COSO"

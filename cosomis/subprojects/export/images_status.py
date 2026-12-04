@@ -11,6 +11,9 @@ Règles (celles de l'export d'origine) :
 - un ouvrage achevé est en règle avec au moins 3 photos d'achèvement, et avec des coordonnées (latitude et longitude
   non nulles) ;
 - situation par FT : ouvrages achevés situés dans les villages de stabilisation du FT (ou leur canton).
+
+Variante « incluant 1.2 » (`with_component_1_2=True`, rapport SP_PHOTOS_ALL) : la COMPOSANTE 1.2 n'est pas écartée, et
+le projet choisi compte avec ses projets fils (COSO → FA-COSO, FA2-COSO).
 """
 from django.db.models import Count, Q
 
@@ -41,11 +44,37 @@ def _photo_filter(statuses, all_statuses):
     return query & ~Q(subprojectfile__url__icontains=".pdf") & ~Q(subprojectfile__url__icontains=".doc")
 
 
-def structures(project=None, component=None):
-    """Ouvrages actifs de la sélection (une ligne par ouvrage)."""
+def project_family_ids(project):
+    """Le projet et tous ses projets fils (parent → enfants, sur toute la profondeur)."""
+    from subprojects.models import Project
+
+    ids, frontier = {project.pk}, [project.pk]
+    while frontier:
+        frontier = [pk for pk in Project.objects.filter(parent_id__in=frontier).values_list('pk', flat=True)
+                    if pk not in ids]
+        ids.update(frontier)
+    return sorted(ids)
+
+
+def structures(project=None, component=None, with_component_1_2=False, project_ids=None, within=None):
+    """Ouvrages actifs de la sélection (une ligne par ouvrage). `project_ids` remplace `project` (plusieurs projets,
+    déjà élargis à leurs fils si besoin) ; `within` : ouvrages déjà filtrés (rapports : localité, vagues, secteur...)."""
     from subprojects.models import Subproject
 
-    queryset = Subproject.objects.get_actifs([project.pk] if project else [])
+    if within is not None:
+        within = within.values('pk')
+    if project_ids is None:
+        project_ids = (project_family_ids(project) if with_component_1_2 else [project.pk]) if project else []
+    if with_component_1_2:
+        queryset = Subproject.objects.get_actifs(project_ids)
+        if within is not None:
+            queryset = queryset.filter(pk__in=within)
+        if component is not None:
+            queryset = queryset.filter(component_id__in=component.self_and_descendant_ids)
+        return Subproject.objects.filter(pk__in=queryset.values('pk'))
+    queryset = Subproject.objects.get_actifs(project_ids)
+    if within is not None:
+        queryset = queryset.filter(pk__in=within)
     if component is not None:
         component_ids = component.self_and_descendant_ids
         queryset = queryset.filter(component_id__in=component_ids)
@@ -81,14 +110,14 @@ def _ratio(part, total):
     return part / total if total else 0
 
 
-def images_status(project=None, component=None):
+def images_status(project=None, component=None, with_component_1_2=False, project_ids=None, within=None):
     """{'summary': [(libellé, nombre)], 'without_photos': [Subproject], 'without_coordinates': [Subproject],
     'by_facilitator': [{'name', 'cantons', 'completed', 'without_photos', 'photos_rate', 'without_coordinates',
     'coordinates_rate', 'global_rate'}]} ; les taux sont des fractions (0 à 1)."""
     from administrativelevels.models import AdministrativeLevel
     from authentication.models import Facilitator
 
-    base = structures(project, component)
+    base = structures(project, component, with_component_1_2, project_ids, within)
     completed = base.filter(current_status_of_the_site__in=STRUCTURE_COMPLETED_STATUS)
     in_progress = base.filter(current_status_of_the_site__in=STRUCTURE_IN_PROGRESS_STATUS)
     completed_photos = completed.annotate(photo_count=Count(

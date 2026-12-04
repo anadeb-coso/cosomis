@@ -8,10 +8,17 @@
     <form method="get" action="{% url 'rapports:home' %}" class="card-body js-report-form" target="_blank">
         {% for error in form.non_field_errors %}<div class="alert alert-danger py-1 small">{{ error }}</div>{% endfor %}
         {% include 'reports/_field.html' with field=form.report_type %}
-        {% include 'reports/_field.html' with field=form.project filter='project' %}
+        {% include 'reports/_field.html' with field=form.projects filter='project' %}
+        <div class="form-check mb-2" data-filter="project">{{ form.include_children }}
+            <label class="form-check-label small" for="{{ form.include_children.id_for_label }}">{{ form.include_children.label }}
+                <span class="text-muted">({% translate "e.g. COSO with FA-COSO and FA2-COSO" %})</span></label></div>
         {% include 'reports/_field.html' with field=form.funding filter='funding' %}
         {% include 'reports/_field.html' with field=form.component filter='component' %}
         {% include 'reports/_locality.html' with selects=report_geo_selects %}
+        <div class="form-row">
+            <div class="col-md-6">{% include 'reports/_field.html' with field=form.waves filter='wave' %}</div>
+            <div class="col-md-6">{% include 'reports/_field.html' with field=form.status filter='status' %}</div>
+        </div>
         <div class="form-row">
             <div class="col-md-6">{% include 'reports/_field.html' with field=form.sector filter='sector' %}</div>
             <div class="col-md-6">{% include 'reports/_field.html' with field=form.subproject_type filter='subproject_type' %}</div>

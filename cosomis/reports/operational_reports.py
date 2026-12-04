@@ -23,6 +23,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from administrativelevels.functions_profile import one_row_per_subproject, subproject_key
+from cosomis.constants import STRUCTURE_COMPLETED_STATUS, STRUCTURE_IN_PROGRESS_STATUS, STRUCTURE_NOT_START_STATUS
 from reports.financial_reports import ReportType as T, _section, amount, percent, report_filters
 
 SUBPROJECT = 'Subproject'
@@ -65,7 +66,8 @@ def _number(value):
 
 
 def _project_ids(p):
-    return [p.project.pk] if p.project else []
+    """Projects chosen (several, with their child projects when asked); [] = every project."""
+    return p.project_ids()
 
 
 def _all_project_ids(p):
@@ -90,6 +92,13 @@ def designation_q(designation):
     return Q()
 
 
+STATUS_VALUES = {
+    'not_started': STRUCTURE_NOT_START_STATUS,
+    'in_progress': STRUCTURE_IN_PROGRESS_STATUS,
+    'completed': STRUCTURE_COMPLETED_STATUS,
+}
+
+
 def subprojects_of(p):
     """Active sub-projects and infrastructures of the report's selection (project, locality and, when the
     category of report takes them, sector, type of structure and designation)."""
@@ -103,6 +112,13 @@ def subprojects_of(p):
     else:
         queryset = Subproject.objects.filter(pk__in=Subproject.objects.get_actifs(project_ids).values('pk'))
     filters = report_filters(p.report_type)
+    if p.component and 'component' in filters:  # with its sub-components
+        queryset = queryset.filter(component_id__in=p.component.self_and_descendant_ids)
+    if p.waves and 'wave' in filters:  # structures in the levels of the waves, for the projects of the report
+        from process_manager.wave_filters import filter_subprojects, wave_scope
+        queryset = filter_subprojects(queryset, wave_scope(wave_ids=p.wave_ids(), project_ids=project_ids))
+    if p.status and 'status' in filters:
+        queryset = queryset.filter(current_status_of_the_site__in=STATUS_VALUES[p.status])
     if p.sector and 'sector' in filters:
         queryset = queryset.filter(subproject_sector_id=p.sector)
     if p.subproject_type and 'subproject_type' in filters:
@@ -395,6 +411,17 @@ class Levels:
     def __init__(self, p):
         from administrativelevels.models import AdministrativeLevel
         self.rows = {r['id']: r for r in AdministrativeLevel.objects.values(*LEVEL_FIELDS)}
+        # levels of the projects of the report (every level when no project is chosen) and of its waves
+        project_ids = p.project_ids()
+        queryset = AdministrativeLevel.objects.all()
+        if project_ids:
+            queryset = queryset.filter(administrative_levels_projects__in=project_ids)
+        with_waves = bool(p.waves) and p.applies('wave')
+        if with_waves:
+            from process_manager.wave_filters import filter_administrative_levels, wave_scope
+            queryset = filter_administrative_levels(queryset, wave_scope(wave_ids=p.wave_ids(),
+                                                                         project_ids=project_ids))
+        allowed = set(queryset.values_list('id', flat=True)) if project_ids or with_waves else None
         if p.locality:
             children = defaultdict(list)
             for r in self.rows.values():
@@ -408,6 +435,12 @@ class Levels:
             self.ids = ids
         else:
             self.ids = set(self.rows)
+        if allowed is not None:
+            self.ids &= allowed
+        # True when the levels are a part of all of them (locality, projects or waves chosen)
+        self.restricted = bool(p.locality) or allowed is not None
+        # True when a locality or waves are chosen (the facilitators of the projects are then those covering them)
+        self.narrowed = bool(p.locality) or with_waves
 
     def of_type(self, level_type):
         return [self.rows[i] for i in self.ids if self.rows[i]['type'] == level_type]
@@ -444,7 +477,7 @@ def _subprojects_by_village(p):
 def _scope_cvds(levels, villages, cantons, p):
     from administrativelevels.models import CVD
     queryset = CVD.objects.select_related('geographical_unit__canton', 'headquarters_village', 'bank')
-    if p.locality:
+    if levels.restricted:
         cvd_ids = {v['cvd_id'] for v in villages if v['cvd_id']}
         queryset = queryset.filter(pk__in=cvd_ids) | queryset.filter(geographical_unit__canton_id__in=[c['id'] for c in cantons])
     return list(queryset.distinct().order_by('geographical_unit__canton__name', 'name'))
@@ -642,7 +675,7 @@ def _facilitators(p, levels):
     result = []
     for f in facilitators:
         villages = (_village_ids(f) | assigned.get(f.pk, set())) & levels.ids
-        if villages or not p.locality:
+        if villages or not levels.narrowed:
             result.append((f, villages))
     return result
 
@@ -722,12 +755,18 @@ def facilitators_summary(p):
     ]}
 
 
-def subprojects_photos(p):
+def subprojects_photos(p, with_component_1_2=False):
     """Photos and coordinates of the structures: same figures as the Excel export
-    /subprojects/export/excel-insufficient/ (subprojects.export.images_status), for the project and component chosen."""
+    /subprojects/export/excel-insufficient/ (subprojects.export.images_status), for the project and component chosen.
+    `with_component_1_2` (report SP_PHOTOS_ALL): component 1.2 is kept, and the project counts with its child projects
+    (COSO with FA-COSO and FA2-COSO)."""
+    from dataclasses import replace
     from subprojects.export.images_status import images_status, detail_row
 
-    data = images_status(p.project, p.component)
+    if with_component_1_2:  # this report always takes the child projects (COSO with FA-COSO and FA2-COSO)
+        p = replace(p, include_children=True)
+    data = images_status(component=p.component, with_component_1_2=with_component_1_2, project_ids=_project_ids(p),
+                         within=subprojects_of(p))
     labels = {
         "Total": _("Structures"),
         "Nombre d'ouvrages achevés": _("Completed structures"),
@@ -764,6 +803,7 @@ BUILDERS = {
     T.SP_CONTRACTS: subprojects_contracts,
     T.SP_BENEFICIARIES: subprojects_beneficiaries,
     T.SP_PHOTOS: subprojects_photos,
+    T.SP_PHOTOS_ALL: lambda p: subprojects_photos(p, with_component_1_2=True),
     T.ADM_SUMMARY: administrative_summary,
     T.ADM_VILLAGES: administrative_villages,
     T.ADM_NO_CVD: lambda p: administrative_villages(p, without_cvd=True),

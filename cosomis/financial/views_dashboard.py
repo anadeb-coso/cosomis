@@ -36,6 +36,8 @@ class FinancialDashboardView(PageMixin, LoginRequiredMixin, generic.TemplateView
         ctx = super().get_context_data(**kwargs)
 
         project_id = self.request.GET.get('project')
+        # one project (this page) or several (reports.financial_reports: projects chosen, with their child projects)
+        project_ids = [pk for pk in self.request.GET.getlist('project') if str(pk).isdigit()]
         funding_id = self.request.GET.get('funding')
         year = self.request.GET.get('year')
         account_year = int(year) if year else None
@@ -48,8 +50,8 @@ class FinancialDashboardView(PageMixin, LoginRequiredMixin, generic.TemplateView
 
         # "Demandes de fonds" block: filtered by Project / Funding / Year together.
         requests_qs = DisbursementRequest.objects.all()
-        if project_id:
-            requests_qs = requests_qs.filter(project_id=project_id)
+        if project_ids:
+            requests_qs = requests_qs.filter(project_id__in=project_ids)
         if funding_id:
             requests_qs = requests_qs.filter(funding_id=funding_id)
         if year:
@@ -61,8 +63,8 @@ class FinancialDashboardView(PageMixin, LoginRequiredMixin, generic.TemplateView
         # the funding filter (project + year only) - distinct from the funding-scoped
         # figure above, which only makes sense once a funding is actually selected.
         requests_qs_project_only = DisbursementRequest.objects.all()
-        if project_id:
-            requests_qs_project_only = requests_qs_project_only.filter(project_id=project_id)
+        if project_ids:
+            requests_qs_project_only = requests_qs_project_only.filter(project_id__in=project_ids)
         if year:
             requests_qs_project_only = requests_qs_project_only.filter(requested_date__year=year)
         ctx['available_balance_project'] = _requests_indicators(requests_qs_project_only)['available_balance']
@@ -132,8 +134,8 @@ class FinancialDashboardView(PageMixin, LoginRequiredMixin, generic.TemplateView
         # -- §"... pour le crédit et le don ... par projet IDA, crédit, don" --------
 
         fundings_qs = Funding.objects.all()
-        if project_id:
-            fundings_qs = fundings_qs.filter(project_id=project_id)
+        if project_ids:
+            fundings_qs = fundings_qs.filter(project_id__in=project_ids)
         funding_breakdown = []
         for funding in fundings_qs:
             funding_requests_qs = DisbursementRequest.objects.filter(funding=funding)

@@ -5,13 +5,14 @@ never disagree with the financial dashboard for the same filters.
 """
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 from types import SimpleNamespace
 from xml.sax.saxutils import escape
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
@@ -60,6 +61,7 @@ class ReportType(models.TextChoices):
     SP_CONTRACTS = 'SP_CONTRACTS', _('Works contracts')
     SP_BENEFICIARIES = 'SP_BENEFICIARIES', _('Beneficiaries of the sub-projects')
     SP_PHOTOS = 'SP_PHOTOS', _('Photos and coordinates of the structures')
+    SP_PHOTOS_ALL = 'SP_PHOTOS_ALL', _('Photos and coordinates of the structures, including component 1.2')
     # Administrative levels
     ADM_SUMMARY = 'ADM_SUMMARY', _('Summary of the administrative levels')
     ADM_VILLAGES = 'ADM_VILLAGES', _('List of villages')
@@ -84,19 +86,34 @@ class ReportCategory(models.TextChoices):
 
 CATEGORY_PREFIXES = {'SP_': ReportCategory.SUBPROJECTS, 'ADM_': ReportCategory.ADMINISTRATIVE,
                      'PROC_': ReportCategory.PROCUREMENT, 'FAC_': ReportCategory.FACILITATORS}
-# Filters each category of report takes into account (the others are hidden in the form and ignored).
+# Filters each category of report takes into account (the others are hidden in the form and ignored). The same
+# filters are applied the same way everywhere (one or several projects, with their child projects or not; the
+# locality and the waves; the sector, type, designation, component and status of the structures; the year):
+# a report only leaves out the filters that make no sense for its data.
+STRUCTURE_FILTERS = ('project', 'locality', 'wave', 'sector', 'subproject_type', 'designation', 'component', 'status')
 CATEGORY_FILTERS = {
     ReportCategory.FINANCIAL: ('project', 'funding', 'year'),
-    ReportCategory.SUBPROJECTS: ('project', 'locality', 'sector', 'subproject_type', 'designation'),
-    ReportCategory.ADMINISTRATIVE: ('project', 'locality'),
-    ReportCategory.PROCUREMENT: ('project', 'locality', 'sector', 'year'),
-    ReportCategory.FACILITATORS: ('project', 'locality'),
+    ReportCategory.SUBPROJECTS: STRUCTURE_FILTERS,
+    ReportCategory.ADMINISTRATIVE: ('project', 'locality', 'wave'),
+    ReportCategory.PROCUREMENT: STRUCTURE_FILTERS + ('year',),
+    ReportCategory.FACILITATORS: ('project', 'locality', 'wave'),
 }
 
 
 # Reports whose filters differ from those of their category.
 TYPE_FILTERS = {
-    ReportType.SP_PHOTOS: ('project', 'component'),
+    # completed and in-progress structures are counted apart: no status filter
+    ReportType.SP_PHOTOS: ('project', 'locality', 'wave', 'sector', 'subproject_type', 'designation', 'component'),
+    ReportType.SP_PHOTOS_ALL: ('project', 'locality', 'wave', 'sector', 'subproject_type', 'designation', 'component'),
+    # bank transfers and account balances are bound to accounts (located), not to a project or a funding
+    ReportType.BANK_TRANSFERS: ('locality', 'year'),
+    ReportType.ACCOUNT_BALANCES: ('locality', 'year'),
+}
+
+STATUSES = {
+    'not_started': _("Not started"),
+    'in_progress': _("In progress"),
+    'completed': _("Completed"),
 }
 
 
@@ -135,6 +152,32 @@ class ReportParameters:
     subproject_type: str = ''
     designation: str = ''  # 'Subproject' (sub-projects) or 'Infrastructure' (every structure)
     component: object = None  # subprojects.Component (with its sub-components)
+    projects: list = field(default_factory=list)  # several projects (with `project`, the project of a template)
+    include_children: bool = False  # each project counts with its child projects (COSO -> FA-COSO, FA2-COSO)
+    waves: list = field(default_factory=list)  # process_manager.Wave
+    status: str = ''  # 'not_started', 'in_progress' or 'completed' (current status of the structure)
+
+    def chosen_projects(self):
+        chosen = ([self.project] if self.project else []) + list(self.projects)
+        return list({project.pk: project for project in chosen}.values())
+
+    def project_ids(self):
+        """Ids of the projects chosen (with their child projects when asked); [] = every project."""
+        ids = [project.pk for project in self.chosen_projects()]
+        if ids and self.include_children:
+            from subprojects.models import Project
+            frontier = list(ids)
+            while frontier:
+                frontier = [pk for pk in Project.objects.filter(parent_id__in=frontier).values_list('pk', flat=True)
+                            if pk not in ids]
+                ids += frontier
+        return ids
+
+    def wave_ids(self):
+        return [wave.pk for wave in self.waves]
+
+    def applies(self, name):
+        return name in report_filters(self.report_type)
 
     @property
     def category(self):
@@ -149,8 +192,15 @@ class ReportParameters:
     def scope(self):
         filters = report_filters(self.report_type)
         criteria = []
-        if self.project:
-            criteria.append(gettext("Project: {value}").format(value=self.project))
+        projects = self.chosen_projects()
+        if projects and 'project' in filters:
+            names = ', '.join(sorted(str(project) for project in projects))
+            criteria.append((gettext("Projects: {value}") if len(projects) > 1 else gettext("Project: {value}")).format(
+                value=names) + (' ' + gettext("(with their child projects)") if self.include_children else ''))
+        if self.waves and 'wave' in filters:
+            criteria.append(gettext("Waves: {value}").format(value=', '.join(str(wave.number) for wave in self.waves)))
+        if self.status and 'status' in filters:
+            criteria.append(gettext("Status: {value}").format(value=STATUSES.get(self.status, self.status)))
         if self.component and 'component' in filters:
             criteria.append(gettext("Component: {value}").format(value=self.component))
         if self.funding and 'funding' in filters:
@@ -165,7 +215,7 @@ class ReportParameters:
             criteria.append(gettext("Sub-projects") if self.designation == 'Subproject' else gettext("Infrastructures"))
         if self.year and 'year' in filters:
             criteria.append(gettext("Year: {value}").format(value=self.year))
-        return " · ".join(criteria) or gettext("All projects")
+        return " · ".join(str(c) for c in criteria) or gettext("All projects")
 
     def display_title(self):
         return str(self.title or dict(ReportType.choices)[self.report_type])
@@ -182,12 +232,14 @@ def percent(value):
 def _dashboard_context(p):
     from financial.views_dashboard import FinancialDashboardView
 
+    from django.http import QueryDict
+
     view = FinancialDashboardView()
-    view.request = SimpleNamespace(GET={
-        'project': str(p.project.pk) if p.project else '',
-        'funding': str(p.funding.pk) if p.funding else '',
-        'year': str(p.year) if p.year else '',
-    })
+    params = QueryDict(mutable=True)
+    params.setlist('project', [str(pk) for pk in p.project_ids()])
+    params['funding'] = str(p.funding.pk) if p.funding else ''
+    params['year'] = str(p.year) if p.year else ''
+    view.request = SimpleNamespace(GET=params)
     view.kwargs = {}
     return view.get_context_data()
 
@@ -206,6 +258,27 @@ def compute(p):
         from reports.operational_reports import compute as operational_compute
         return operational_compute(p)
     return financial_compute(p)
+
+
+def located_accounts(p):
+    """Accounts of the report's locality: their administrative level, or the canton / villages of their CVD, is in it."""
+    from administrativelevels.functions_gallery import level_scope
+    from financial.models import Account
+
+    scope = level_scope(p.locality)
+    levels = set(scope.villages) | set(scope.cantons) | {p.locality.pk}
+    return Account.objects.filter(Q(administrative_level_id__in=_levels_under(p.locality)) | Q(cvd_id__in=scope.cvd_ids)
+                                  | Q(cvd__geographical_unit__canton_id__in=levels))
+
+
+def _levels_under(level):
+    from administrativelevels.models import AdministrativeLevel
+    ids, frontier = {level.pk}, [level.pk]
+    while frontier:
+        frontier = [pk for pk in AdministrativeLevel.objects.filter(parent_id__in=frontier).values_list('pk', flat=True)
+                    if pk not in ids]
+        ids.update(frontier)
+    return ids
 
 
 def financial_compute(p):
@@ -231,7 +304,7 @@ def financial_compute(p):
     def by_project():
         rows = []
         for r in ctx['project_breakdown']:
-            if p.project and r['project'].pk != p.project.pk:
+            if p.project_ids() and r['project'].pk not in p.project_ids():
                 continue
             rows.append([r['project'].name, amount(r['total_amount']), r['count'], amount(r['total_requested']),
                          amount(r['total_validated']), percent(r['validation_rate']), amount(r['total_disbursed']),
@@ -251,16 +324,18 @@ def financial_compute(p):
                         rows, numeric=range(1, 8))
 
     def balances():
+        accounts = set(located_accounts(p).values_list('pk', flat=True)) if p.locality else None
         rows = [[r['account'].name if hasattr(r['account'], 'name') else str(r['account']),
                  r['account'].get_account_type_display(), amount(r['total_received']), amount(r['total_sent']),
-                 amount(r['returned_to_sender']), amount(r['available_balance'])] for r in ctx['account_balances']]
+                 amount(r['returned_to_sender']), amount(r['available_balance'])] for r in ctx['account_balances']
+                if accounts is None or r['account'].pk in accounts]
         return _section(_("Account balances"), [_("Account"), _("Type"), _("Received"), _("Sent"),
                                                 _("Returned to sender"), _("Available")], rows, numeric=range(2, 6))
 
     def requests_qs():
         qs = DisbursementRequest.objects.select_related('project', 'funding').prefetch_related('validations', 'disbursement_set')
-        if p.project:
-            qs = qs.filter(project=p.project)
+        if p.project_ids():
+            qs = qs.filter(project_id__in=p.project_ids())
         if p.funding:
             qs = qs.filter(funding=p.funding)
         if p.year:
@@ -283,6 +358,9 @@ def financial_compute(p):
 
     def transfers():
         qs = BankTransfer.objects.select_related('sender', 'recipient').order_by('transfer_date')
+        if p.locality:  # transfers sent or received by an account of the locality
+            accounts = located_accounts(p)
+            qs = qs.filter(Q(sender__in=accounts) | Q(recipient__in=accounts))
         if p.year:
             qs = qs.filter(transfer_date__year=p.year)
         rows = [[f"{t.transfer_date:%d/%m/%Y}" if t.transfer_date else '-', str(t.sender or '-'), str(t.recipient or '-'),
