@@ -1,0 +1,21 @@
+{% extends 'layouts/base.html' %}{% load i18n humanize %}
+
+{% block content %}
+{% for group, items in groups.items %}
+<h5 class="mt-2 mb-2">{{ group }}</h5>
+<div class="row">
+    {% for item in items %}
+    <div class="col-md-4 col-lg-3 mb-3">
+        <a href="{{ item.url }}" class="card h-100 text-dark shadow-sm">
+            <div class="card-body">
+                <i class="fa {{ item.icon }} fa-lg text-primary mr-2"></i><b>{{ item.title }}</b>
+                {% if item.external %}<i class="fa fa-external-link text-muted small ml-1" title="{% translate 'Own screen' %}"></i>
+                {% else %}<span class="badge badge-light ml-1">{{ item.count|intcomma }}</span>{% endif %}
+                {% if item.description %}<p class="small text-muted mb-0 mt-1">{{ item.description }}</p>{% endif %}
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

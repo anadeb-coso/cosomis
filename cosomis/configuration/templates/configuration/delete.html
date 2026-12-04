@@ -1,0 +1,28 @@
+{% extends 'layouts/base.html' %}{% load i18n %}
+
+{% block content %}
+<div class="card card-outline card-danger">
+    <div class="card-body">
+        <h5>{% blocktranslate with object=object title=module.title|lower %}Delete “{{ object }}” ({{ title }})?{% endblocktranslate %}</h5>
+        {% if protected %}
+        <div class="alert alert-danger"><b>{% translate "Deletion impossible: this item is still used by:" %}</b>
+            <ul class="mb-0">{% for item in protected %}<li>{{ item }}</li>{% endfor %}</ul></div>
+        <a href="{{ next }}" class="btn btn-secondary">{% translate "Back" %}</a>
+        {% else %}
+        {% if soft %}
+        <p class="text-muted">{% translate "The item will be removed from the lists; its history is kept." %}</p>
+        {% else %}
+        <p class="text-muted">{% translate "This deletion is permanent." %}</p>
+        {% endif %}
+        {% if cascade %}
+        <div class="alert alert-warning"><b>{% translate "Also deleted:" %}</b>
+            <ul class="mb-0">{% for label, count in cascade %}<li>{{ label }} : {{ count }}</li>{% endfor %}</ul></div>
+        {% endif %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+            <button class="btn btn-danger"><i class="fa fa-trash"></i> {% translate "Confirm the deletion" %}</button>
+            <a href="{{ next }}" class="btn btn-link">{% translate "Cancel" %}</a>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -70,4 +70,5 @@ urlpatterns += i18n_patterns(
     path('animateurs/', include('assignments.urls_facilitators')),
     path('approvisionnement/', include('procurement.urls')),
     path('cadre-de-resultats/', include('results_framework.urls')),
+    path('configuration/', include('configuration.urls')),
 )

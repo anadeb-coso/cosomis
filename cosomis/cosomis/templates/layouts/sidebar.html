@@ -1,4 +1,4 @@
-{% load static i18n custom_tags %}
+{% load static i18n custom_tags configuration_tags %}
 
 {% make_list "dashboard_subprojects" "dashboard_administrativelevels" "dashboard_indicators" "dashboard_summary" as active_dashboard %}
 {% make_list "subprojects_subprojects" "subprojects_infrastructures" "subprojects" "infrastructures" as active_subprojects_dashboard %}
@@ -158,6 +158,15 @@
                         <p>{% translate "Reports" %}</p>
                     </a>
                 </li>
+                {% if user|can_configure %}
+                <li class="nav-item">
+                    <a href="{% url 'configuration:home' %}"
+                       class="nav-link {% if active_level1 == 'configuration' %}active{% endif %}">
+                        <i class="nav-icon fa fa-cogs"></i>
+                        <p>{% translate "Management and settings" %}</p>
+                    </a>
+                </li>
+                {% endif %}
 
                 
                 <style>

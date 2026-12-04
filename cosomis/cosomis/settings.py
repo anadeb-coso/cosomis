@@ -69,6 +69,7 @@ CREATED_APPS = [
     'reports',
     'procurement',
     'results_framework',
+    'configuration',
 ]
 
 THIRD_PARTY_APPS = [
@@ -153,7 +154,7 @@ DATABASE_ROUTERS = ['cosomis.merge_routers.CosomisMergeRouter']
 # est créé/maintenu par CDD (ou par `migrate --run-syncdb` au chargement).
 _COSOMIS_OWNED_MIGRATIONS = {
     'subprojects', 'administrativelevels', 'assignments',
-    'financial', 'custom_file', 'kobotoolbox', 'procurement', 'results_framework',
+    'financial', 'custom_file', 'kobotoolbox', 'procurement', 'results_framework', 'configuration',
 }
 MIGRATION_MODULES = {
     app.split('.')[-1]: None

@@ -1,0 +1,18 @@
+{% extends 'layouts/base.html' %}{% load i18n %}
+
+{% block content %}
+<div class="mb-2"><a href="{{ back }}" class="small"><i class="fa fa-arrow-left"></i> {% translate "Back" %}</a></div>
+{% for entry in entries %}
+<div class="card mb-2">
+    <div class="card-header py-2"><b>{{ entry.action }}</b> — {{ entry.date }} — {{ entry.author }}</div>
+    {% if entry.changes %}
+    <div class="card-body p-0"><table class="table table-sm mb-0">
+        <thead><tr><th>{% translate "Field" %}</th><th>{% translate "Before" %}</th><th>{% translate "After" %}</th></tr></thead>
+        <tbody>{% for change in entry.changes %}<tr><td>{{ change.field }}</td><td>{{ change.before }}</td><td>{{ change.after }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+</div>
+{% empty %}
+<p class="text-muted">{% translate "No change recorded." %}</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends 'layouts/base.html' %}{% load i18n humanize %}
+
+{% block content %}
+<div class="mb-2"><a href="{% url 'configuration:home' %}" class="small"><i class="fa fa-arrow-left"></i> {% translate "Management and settings" %}</a></div>
+{% if form.fields %}
+<div class="card card-outline card-primary mb-2">
+    <form method="get" class="card-body py-2">
+        {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+        <div class="form-row align-items-end">
+            {% for field in form %}
+            <div class="col-md-{% if forloop.first %}3{% else %}2{% endif %} mb-1"><label class="small mb-0">{{ field.label }}</label>{{ field }}</div>
+            {% endfor %}
+            <div class="col-md-auto mb-1">
+                <button class="btn btn-primary btn-sm"><i class="fa fa-search"></i> {% translate "Search" %}</button>
+                <a href="?" class="btn btn-outline-danger btn-sm">{% translate "Clear" %}</a>
+            </div>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap">
+    <span class="badge badge-primary p-2">{% blocktranslate count counter=page.paginator.count %}{{ counter }} item{% plural %}{{ counter }} items{% endblocktranslate %}</span>
+    <div>
+        <a href="?{{ params }}{% if sort %}&sort={{ sort }}{% endif %}&export=xlsx" class="btn btn-outline-success btn-sm"><i class="fa fa-file-excel-o"></i> Excel</a>
+        <a href="?{{ params }}{% if sort %}&sort={{ sort }}{% endif %}&export=pdf" target="_blank" class="btn btn-outline-danger btn-sm"><i class="fa fa-file-pdf-o"></i> PDF</a>
+        {% if module.creatable %}
+        <a href="{% url 'configuration:create' module.slug %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm"><i class="fa fa-plus"></i> {% translate "New" %}</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card"><div class="card-body p-0 table-responsive">
+<table class="table table-sm table-hover table-striped mb-0">
+    <thead><tr>
+        {% for header in headers %}
+        <th class="text-nowrap">{% if header.sort %}<a href="?{{ params }}&sort={% if sort == header.sort %}-{% endif %}{{ header.sort }}" class="text-dark">{{ header.label }}
+            {% if sort == header.sort %}<i class="fa fa-sort-asc"></i>{% elif sort == '-'|add:header.sort %}<i class="fa fa-sort-desc"></i>{% endif %}</a>{% else %}{{ header.label }}{% endif %}</th>
+        {% endfor %}
+        <th class="text-right">{% translate "Actions" %}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+        {% for value in row.values %}<td class="text-truncate" style="max-width: 320px" title="{{ value }}">{% if forloop.first %}<a href="{% url 'configuration:update' module.slug row.object.pk %}?next={{ request.get_full_path|urlencode }}">{{ value|default:"—" }}</a>{% else %}{{ value }}{% endif %}</td>{% endfor %}
+        <td class="text-right text-nowrap">
+            {% if row.history %}<a href="{% url 'configuration:history' module.slug row.object.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-xs btn-outline-secondary" title="{% translate 'Change history' %}"><i class="fa fa-history"></i></a>{% endif %}
+            <a href="{% url 'configuration:update' module.slug row.object.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-xs btn-outline-primary" title="{% translate 'Update' %}"><i class="fa fa-edit"></i></a>
+            {% if module.deletable %}<a href="{% url 'configuration:delete' module.slug row.object.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-xs btn-outline-danger" title="{% translate 'Delete' %}"><i class="fa fa-trash"></i></a>{% endif %}
+        </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="{{ headers|length|add:1 }}" class="text-center text-muted p-4">{% translate "No item." %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div></div>
+
+{% if page.paginator.num_pages > 1 %}
+<nav class="d-flex justify-content-between align-items-center mt-2">
+    <span class="small text-muted">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
+    <ul class="pagination pagination-sm mb-0">
+        {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?{{ params }}{% if sort %}&sort={{ sort }}{% endif %}&page=1">«</a></li>
+        <li class="page-item"><a class="page-link" href="?{{ params }}{% if sort %}&sort={{ sort }}{% endif %}&page={{ page.previous_page_number }}">‹</a></li>{% endif %}
+        {% if page.has_next %}<li class="page-item"><a class="page-link" href="?{{ params }}{% if sort %}&sort={{ sort }}{% endif %}&page={{ page.next_page_number }}">›</a></li>
+        <li class="page-item"><a class="page-link" href="?{{ params }}{% if sort %}&sort={{ sort }}{% endif %}&page={{ page.paginator.num_pages }}">»</a></li>{% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
