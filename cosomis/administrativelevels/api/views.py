@@ -189,3 +189,39 @@ class SaveAdministrativeLevelGeoLocation(APIView):
                 {'error': exc.__str__()}, 
                 status=status.HTTP_404_NOT_FOUND
             )
+
+# Ordre de création des niveaux dans le PDL : un parent avant ses enfants.
+PDL_LEVEL_TYPES_ORDER = ['Country', 'Region', 'Prefecture', 'Commune', 'Canton', 'Village']
+
+
+class RestGetAdministrativeLevelsForPdl(APIView):
+    """Tous les niveaux administratifs du SIG, pour la commande 1_syncvillagegeneral du PDL (qui les lisait
+    auparavant dans la base CouchDB `administrative_levels`, plus alimentée depuis le SIG).
+
+    `id` est l'identifiant que le PDL range dans `no_sql_db_id` (CouchDB recevait `administrative_id = str(id)`).
+    Les niveaux sont triés de façon qu'un parent précède toujours ses enfants. Accès par jeton (`token`)."""
+    throttle_classes = ()
+    permission_classes = ()
+    serializer_class = CheckUserSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.serializer_class(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+
+        rows = AdministrativeLevel.objects.values(
+            'id', 'name', 'type', 'parent_id', 'latitude', 'longitude', 'cvd__headquarters_village_id',
+        )
+        rank = {level_type.lower(): index for index, level_type in enumerate(PDL_LEVEL_TYPES_ORDER)}
+        rows = sorted(rows, key=lambda row: (rank.get((row['type'] or '').lower(), len(rank)), row['name'] or '', row['id']))
+        return Response([
+            {
+                'id': row['id'],
+                'name': row['name'],
+                'type': row['type'],
+                'parent_id': row['parent_id'],
+                'is_headquarters': row['cvd__headquarters_village_id'] == row['id'],
+                'latitude': str(row['latitude']) if row['latitude'] is not None else None,
+                'longitude': str(row['longitude']) if row['longitude'] is not None else None,
+            }
+            for row in rows
+        ], status=status.HTTP_200_OK)

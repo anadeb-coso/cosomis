@@ -10,6 +10,7 @@ urlpatterns = [
     path('save-administrative-level-geolocation/<int:pk>/', views.SaveAdministrativeLevelGeoLocation.as_view(), name="save_administrative_level_geolocation"),
     
     path('get-administrative-levels/', views.RestGetAdministrativeLevel.as_view(), name="get_administrative_levels"),
+    path('get-administrative-levels-for-pdl/', views.RestGetAdministrativeLevelsForPdl.as_view(), name="get_administrative_levels_for_pdl"),
 ]
 
 
