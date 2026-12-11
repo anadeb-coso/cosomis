@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_steps, views_files, views_diagnostic
+from . import views, views_steps, views_files, views_diagnostic, views_references
 
 app_name = 'subprojects'
 
@@ -23,6 +23,8 @@ urlpatterns = [
     path('save-subproject/', views.RestSaveSubproject.as_view(), name="save_subproject"),
     
     path('get-file-comments/<int:pk>/', views_files.RestGetFileComments.as_view(), name="get_file_comments"),
+
+    path('get-works-types/', views_references.RestGetWorksTypes.as_view(), name="get_works_types"),
     
 ]
 
